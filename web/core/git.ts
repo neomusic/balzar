@@ -1,0 +1,215 @@
+import type { Branch, ChangeKind, Commit, FileChange, Remote, RepoOverview, RepoStatus, Stash } from '../shared/model';
+import type { Env } from './native';
+import { run, type RunResult } from './process';
+
+const FIELD = '\x1f';
+const RECORD = '\x1e';
+
+export class GitError extends Error {
+  constructor(
+    readonly args: readonly string[],
+    readonly result: RunResult,
+  ) {
+    super((result.stderr || result.stdout).trim() || `git ${args[0]} failed with code ${result.code}`);
+  }
+}
+
+export interface GitContext {
+  gitPath: string;
+  cwd: string;
+  env?: Env;
+}
+
+export async function git(
+  ctx: GitContext,
+  args: readonly string[],
+  options: { input?: string; allowFailure?: boolean } = {},
+): Promise<string> {
+  const result = await run(ctx.gitPath, ['-c', 'core.quotepath=off', '-c', 'color.ui=never', ...args], {
+    cwd: ctx.cwd,
+    env: { GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', ...ctx.env },
+    input: options.input,
+  });
+  if (result.code !== 0 && !options.allowFailure) throw new GitError(args, result);
+  return result.stdout;
+}
+
+/** Network commands report progress on stderr; surface both streams to the user. */
+export async function gitNetwork(ctx: GitContext, args: readonly string[]): Promise<string> {
+  const result = await run(ctx.gitPath, args, { cwd: ctx.cwd, env: { GIT_TERMINAL_PROMPT: '0', ...ctx.env }, timeoutMs: 10 * 60_000 });
+  if (result.code !== 0) throw new GitError(args, result);
+  return `${result.stdout}${result.stderr}`.trim();
+}
+
+const CHANGE_CODES: Record<string, ChangeKind> = {
+  '.': 'unmodified',
+  M: 'modified',
+  A: 'added',
+  D: 'deleted',
+  R: 'renamed',
+  C: 'copied',
+  T: 'typechange',
+  U: 'conflicted',
+};
+
+export function parseStatus(raw: string): RepoStatus {
+  const status: RepoStatus = { branch: null, upstream: null, ahead: 0, behind: 0, detached: false, changes: [] };
+  const entries = raw.split('\0');
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
+    if (!entry) continue;
+    if (entry.startsWith('# ')) {
+      const [, key, ...rest] = entry.split(' ');
+      const value = rest.join(' ');
+      if (key === 'branch.head') {
+        status.detached = value === '(detached)';
+        status.branch = status.detached ? null : value;
+      } else if (key === 'branch.upstream') status.upstream = value;
+      else if (key === 'branch.ab') {
+        const match = /\+(\d+) -(\d+)/.exec(value);
+        if (match) [status.ahead, status.behind] = [Number(match[1]), Number(match[2])];
+      }
+      continue;
+    }
+    const kind = entry[0];
+    if (kind === '?') {
+      status.changes.push({ path: entry.slice(2), index: 'unmodified', worktree: 'untracked' });
+    } else if (kind === '1' || kind === '2' || kind === 'u') {
+      const fieldCount = kind === '1' ? 8 : kind === '2' ? 9 : 10;
+      const parts = entry.split(' ');
+      const xy = parts[1]!;
+      const path = parts.slice(fieldCount).join(' ');
+      const change: FileChange = {
+        path,
+        index: kind === 'u' ? 'conflicted' : (CHANGE_CODES[xy[0]!] ?? 'modified'),
+        worktree: kind === 'u' ? 'conflicted' : (CHANGE_CODES[xy[1]!] ?? 'modified'),
+      };
+      if (kind === '2') change.origPath = entries[++i];
+      status.changes.push(change);
+    }
+  }
+  return status;
+}
+
+export function parseLog(raw: string): Commit[] {
+  return raw
+    .split(RECORD)
+    .map((r) => r.replace(/^\n/, ''))
+    .filter(Boolean)
+    .map((record) => {
+      const [hash = '', shortHash = '', parents = '', authorName = '', authorEmail = '', date = '', subject = '', body = '', refs = ''] =
+        record.split(FIELD);
+      return {
+        hash,
+        shortHash,
+        parents: parents.split(' ').filter(Boolean),
+        authorName,
+        authorEmail,
+        date,
+        subject,
+        body: body.trim(),
+        refs: refs
+          .split(',')
+          .map((r) => r.trim())
+          .filter(Boolean),
+      };
+    });
+}
+
+function parseTrack(track: string): { ahead: number; behind: number } {
+  return {
+    ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0),
+    behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
+  };
+}
+
+export function parseBranches(raw: string): Branch[] {
+  return raw
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [ref = '', name = '', head = '', upstream = '', track = '', lastCommit = ''] = line.split(FIELD);
+      return {
+        name,
+        remote: ref.startsWith('refs/remotes/'),
+        current: head === '*',
+        ...(upstream ? { upstream } : {}),
+        ...parseTrack(track),
+        lastCommit,
+      };
+    })
+    .filter((b) => !(b.remote && b.name.endsWith('/HEAD')));
+}
+
+export function parseRemotes(raw: string): Remote[] {
+  const remotes = new Map<string, Remote>();
+  for (const line of raw.split('\n')) {
+    const match = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/.exec(line.trim());
+    if (!match) continue;
+    const [, name, url, kind] = match as unknown as [string, string, string, 'fetch' | 'push'];
+    const remote = remotes.get(name) ?? { name, fetchUrl: url, pushUrl: url };
+    if (kind === 'fetch') remote.fetchUrl = url;
+    else remote.pushUrl = url;
+    remotes.set(name, remote);
+  }
+  return [...remotes.values()];
+}
+
+export function parseStashes(raw: string): Stash[] {
+  return raw
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [ref = '', message = ''] = line.split(FIELD);
+      return { ref, message, index: Number(/\{(\d+)\}/.exec(ref)?.[1] ?? 0) };
+    });
+}
+
+export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
+  const [status, branches, remotes, tags, stashes] = await Promise.all([
+    git(ctx, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
+    git(ctx, [
+      'for-each-ref',
+      `--format=%(refname)${FIELD}%(refname:short)${FIELD}%(HEAD)${FIELD}%(upstream:short)${FIELD}%(upstream:track,nobracket)${FIELD}%(committerdate:iso-strict)`,
+      'refs/heads',
+      'refs/remotes',
+    ]),
+    git(ctx, ['remote', '-v']),
+    git(ctx, ['tag', '--sort=-creatordate']),
+    git(ctx, ['stash', 'list', `--format=%gd${FIELD}%gs`], { allowFailure: true }),
+  ]);
+  return {
+    status: parseStatus(status),
+    branches: parseBranches(branches),
+    remotes: parseRemotes(remotes),
+    tags: tags.split('\n').filter(Boolean),
+    stashes: parseStashes(stashes),
+  };
+}
+
+export async function readHistory(ctx: GitContext, ref: string | undefined, limit: number): Promise<Commit[]> {
+  const format = ['%H', '%h', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
+  const args = ['log', `--format=${format}`, `-n${limit}`, '--date-order'];
+  args.push(ref ?? '--all');
+  const raw = await git(ctx, args, { allowFailure: true });
+  return parseLog(raw);
+}
+
+export async function isRepository(ctx: GitContext): Promise<boolean> {
+  const out = await git(ctx, ['rev-parse', '--is-inside-work-tree'], { allowFailure: true });
+  return out.trim() === 'true';
+}
+
+export async function topLevel(ctx: GitContext): Promise<string> {
+  return (await git(ctx, ['rev-parse', '--show-toplevel'])).trim();
+}
+
+export async function configGet(ctx: GitContext, key: string): Promise<string | null> {
+  const out = await git(ctx, ['config', '--local', '--get', key], { allowFailure: true });
+  return out.trim() || null;
+}
+
+export async function configSet(ctx: GitContext, key: string, value: string | null): Promise<void> {
+  if (value === null) await git(ctx, ['config', '--local', '--unset-all', key], { allowFailure: true });
+  else await git(ctx, ['config', '--local', key, value]);
+}

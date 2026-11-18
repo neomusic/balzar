@@ -1,0 +1,284 @@
+import { useEffect, useMemo, useState } from 'react';
+import { checkMessage } from '../../shared/defaults';
+import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoStatus } from '../../shared/model';
+import { Badge, Button, Checkbox, Empty, inputClass } from '../components';
+import { confirmAction } from '../confirm';
+import { useApp } from '../context';
+import { cx } from '../cx';
+import { Icon } from '../icons';
+import { Diff } from './Diff';
+import { Pane, PaneHeader, PaneScroll, Split } from './layout';
+
+const STATUS: Record<ChangeKind, { letter: string; className: string }> = {
+  unmodified: { letter: '', className: '' },
+  added: { letter: 'A', className: 'bg-success/15 text-success' },
+  untracked: { letter: 'U', className: 'bg-success/15 text-success' },
+  modified: { letter: 'M', className: 'bg-warning/15 text-warning' },
+  renamed: { letter: 'R', className: 'bg-warning/15 text-warning' },
+  copied: { letter: 'C', className: 'bg-warning/15 text-warning' },
+  typechange: { letter: 'T', className: 'bg-warning/15 text-warning' },
+  deleted: { letter: 'D', className: 'bg-danger/15 text-danger' },
+  conflicted: { letter: '!', className: 'bg-danger/15 text-danger' },
+};
+
+interface Selection {
+  path: string;
+  staged: boolean;
+}
+
+function MessageHints({ message, editor }: { message: string; editor: EditorBehaviour }) {
+  const check = checkMessage(message, editor);
+  const showCounter = editor.showSubjectCounter || check.subjectTooLong;
+  const showGuide = editor.showGuide && check.longBodyLines.length > 0;
+  if (!showCounter && !showGuide) return null;
+  return (
+    <div className="mt-1 flex items-center gap-3 text-[11.5px]">
+      {showCounter && (
+        <span className={check.subjectTooLong ? 'text-warning' : 'text-faint'}>
+          Subject {check.subjectLength}/{editor.subjectLimit}
+        </span>
+      )}
+      {showGuide && (
+        <span className="text-warning">
+          Line{check.longBodyLines.length > 1 ? 's' : ''} {check.longBodyLines.join(', ')} longer than {editor.bodyLineLimit} characters
+        </span>
+      )}
+    </div>
+  );
+}
+
+function FileRow({
+  change,
+  kind,
+  selected,
+  action,
+  onSelect,
+}: {
+  change: FileChange;
+  kind: ChangeKind;
+  selected: boolean;
+  action: { icon: 'plus' | 'back'; title: string; run(): void };
+  onSelect(): void;
+}) {
+  const slash = change.path.lastIndexOf('/');
+  return (
+    <div
+      className={cx('group flex h-7 cursor-pointer items-center gap-2 px-3', selected ? 'bg-accent-soft' : 'hover:bg-panel')}
+      onClick={onSelect}
+    >
+      <span className={cx('grid size-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-extrabold', STATUS[kind].className)}>
+        {STATUS[kind].letter}
+      </span>
+      <span className="min-w-0 flex-1 truncate" title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}>
+        {slash >= 0 && <span className="text-faint">{change.path.slice(0, slash + 1)}</span>}
+        {change.path.slice(slash + 1)}
+      </span>
+      <Button
+        small
+        variant="ghost"
+        icon={action.icon}
+        title={action.title}
+        className="opacity-0 group-hover:opacity-100"
+        onClick={(e) => {
+          e.stopPropagation();
+          action.run();
+        }}
+      />
+    </div>
+  );
+}
+
+export function WorkingCopy({
+  project,
+  status,
+  identity,
+  onChanged,
+}: {
+  project: Project;
+  status: RepoStatus;
+  identity?: Identity;
+  onChanged(): void;
+}) {
+  const { api, snapshot, attempt, busy } = useApp();
+  const { git, editor } = snapshot.settings;
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [diff, setDiff] = useState('');
+  const [message, setMessage] = useState('');
+  const [amend, setAmend] = useState(false);
+
+  const staged = useMemo(() => status.changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked'), [status]);
+  const unstaged = useMemo(() => status.changes.filter((c) => c.worktree !== 'unmodified'), [status]);
+
+  useEffect(() => {
+    if (!selection) return setDiff('');
+    let live = true;
+    api.fileDiff(project.id, selection.path, selection.staged).then(
+      (text) => live && setDiff(text),
+      () => live && setDiff(''),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, project.id, selection, status]);
+
+  const run = async (action: () => Promise<unknown>, success?: string) => {
+    await attempt(action, success);
+    onChanged();
+  };
+
+  const discard = async (path: string) => {
+    if (
+      !git.discardWithoutAsking &&
+      !(await confirmAction(`Discard all local changes to ${path}? This cannot be undone.`, 'Discard changes', 'Discard'))
+    ) {
+      return;
+    }
+    await run(() => api.discard(project.id, [path]), 'Changes discarded');
+  };
+
+  const commit = async () => {
+    const empty = staged.length === 0 && !amend;
+    if (
+      empty &&
+      git.confirmEmptyCommits &&
+      !(await confirmAction('Nothing is staged. Create an empty commit?', 'Empty commit', 'Commit'))
+    ) {
+      return;
+    }
+    const done = await attempt(
+      async () => {
+        await api.commit(project.id, message, amend, empty);
+        return true;
+      },
+      amend ? 'Commit amended' : 'Committed',
+    );
+    if (done) {
+      setMessage('');
+      setAmend(false);
+      setSelection(null);
+    }
+    onChanged();
+  };
+
+  if (status.changes.length === 0) {
+    return (
+      <Empty icon="check" title="Working copy is clean">
+        <span>Nothing to commit. Changes you make in {project.name} will show up here.</span>
+      </Empty>
+    );
+  }
+
+  const stagedCount = staged.length;
+
+  return (
+    <Split>
+      <Pane>
+        <PaneHeader>
+          Unstaged <Badge>{unstaged.length}</Badge>
+          <span className="flex-1" />
+          <Button
+            small
+            disabled={!unstaged.length}
+            onClick={() =>
+              run(() =>
+                api.stage(
+                  project.id,
+                  unstaged.map((c) => c.path),
+                ),
+              )
+            }
+          >
+            Stage all
+          </Button>
+          <Button
+            small
+            variant="danger"
+            disabled={!selection || selection.staged}
+            title="Discard changes of the selected file"
+            onClick={() => selection && discard(selection.path)}
+          >
+            Discard
+          </Button>
+        </PaneHeader>
+        <PaneScroll>
+          {unstaged.map((c) => (
+            <FileRow
+              key={`u:${c.path}`}
+              change={c}
+              kind={c.worktree}
+              selected={selection?.path === c.path && !selection.staged}
+              action={{ icon: 'plus', title: 'Stage', run: () => run(() => api.stage(project.id, [c.path])) }}
+              onSelect={() => setSelection({ path: c.path, staged: false })}
+            />
+          ))}
+        </PaneScroll>
+        <PaneHeader bordered>
+          Staged <Badge tone="accent">{stagedCount}</Badge>
+          <span className="flex-1" />
+          <Button
+            small
+            disabled={!stagedCount}
+            onClick={() =>
+              run(() =>
+                api.unstage(
+                  project.id,
+                  staged.map((c) => c.path),
+                ),
+              )
+            }
+          >
+            Unstage all
+          </Button>
+        </PaneHeader>
+        <PaneScroll>
+          {staged.map((c) => (
+            <FileRow
+              key={`s:${c.path}`}
+              change={c}
+              kind={c.index}
+              selected={selection?.path === c.path && selection.staged}
+              action={{ icon: 'back', title: 'Unstage', run: () => run(() => api.unstage(project.id, [c.path])) }}
+              onSelect={() => setSelection({ path: c.path, staged: true })}
+            />
+          ))}
+        </PaneScroll>
+        <div className="shrink-0 border-t border-line bg-raised p-3">
+          <div className="mb-2 flex items-center gap-2 text-xs text-muted">
+            <Icon name="user" size={14} />
+            <span className="truncate">
+              {identity
+                ? `${identity.userName} <${identity.userEmail}>${identity.signing !== 'none' ? ' · signed' : ''}`
+                : 'Global Git identity'}
+            </span>
+          </div>
+          <textarea
+            className={`${inputClass} min-h-[70px] resize-y`}
+            placeholder="Commit message"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={3}
+          />
+          <MessageHints message={message} editor={editor} />
+          <div className="mt-2 flex items-center gap-2">
+            <Checkbox checked={amend} onChange={setAmend}>
+              Amend last commit
+            </Checkbox>
+            <span className="flex-1" />
+            <Button variant="primary" icon="check" disabled={busy || (!message.trim() && !amend)} onClick={commit}>
+              Commit{stagedCount > 0 ? ` ${stagedCount} file${stagedCount === 1 ? '' : 's'}` : ''}
+            </Button>
+          </div>
+        </div>
+      </Pane>
+      <Pane>
+        <PaneHeader>
+          <span className="truncate font-mono">{selection?.path ?? 'Diff'}</span>
+          {selection && <Badge>{selection.staged ? 'staged' : 'unstaged'}</Badge>}
+        </PaneHeader>
+        <PaneScroll>
+          <Diff text={diff} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />
+        </PaneScroll>
+      </Pane>
+    </Split>
+  );
+}

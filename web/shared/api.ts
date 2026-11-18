@@ -1,0 +1,59 @@
+import type {
+  Account,
+  AccountDraft,
+  AppliedIdentity,
+  Commit,
+  Identity,
+  OnePasswordStatus,
+  Project,
+  RemoteRepository,
+  RepoOverview,
+  Settings,
+  Snapshot,
+} from './model';
+
+/** Everything the UI may ask of the core; the UI never runs git or touches storage directly. */
+export interface BabeleApi {
+  snapshot(): Snapshot;
+
+  addProject(path?: string): Promise<Project | null>;
+  removeProject(id: string): Promise<void>;
+  updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'identityId' | 'accountId'>>): Promise<Project>;
+  initProject(): Promise<Project | null>;
+  cloneProject(url: string, accountId?: string, identityId?: string): Promise<Project>;
+  chooseDirectory(): Promise<string | null>;
+  chooseFile(title: string): Promise<string | null>;
+
+  saveAccount(draft: AccountDraft): Promise<Account>;
+  removeAccount(id: string): Promise<void>;
+  verifyAccount(id: string): Promise<Account>;
+  listRemoteRepositories(accountId: string): Promise<RemoteRepository[]>;
+
+  saveIdentity(identity: Omit<Identity, 'id'> & { id?: string }): Promise<Identity>;
+  removeIdentity(id: string): Promise<void>;
+  onePasswordStatus(): Promise<OnePasswordStatus>;
+
+  saveSettings(patch: Partial<Settings>): Promise<Settings>;
+
+  overview(projectId: string): Promise<RepoOverview>;
+  history(projectId: string, ref?: string, limit?: number): Promise<Commit[]>;
+  commitDiff(projectId: string, hash: string): Promise<string>;
+  fileDiff(projectId: string, path: string, staged: boolean): Promise<string>;
+  stage(projectId: string, paths: string[]): Promise<void>;
+  unstage(projectId: string, paths: string[]): Promise<void>;
+  discard(projectId: string, paths: string[]): Promise<void>;
+  commit(projectId: string, message: string, amend: boolean, allowEmpty?: boolean): Promise<void>;
+  checkout(projectId: string, branch: string): Promise<void>;
+  createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
+  deleteBranch(projectId: string, name: string): Promise<void>;
+  fetch(projectId: string): Promise<string>;
+  pull(projectId: string): Promise<string>;
+  push(projectId: string): Promise<string>;
+  stashSave(projectId: string, message: string): Promise<void>;
+  stashApply(projectId: string, index: number): Promise<void>;
+  appliedIdentity(projectId: string): Promise<AppliedIdentity>;
+  applyIdentity(projectId: string): Promise<AppliedIdentity>;
+  testConnection(projectId: string): Promise<string>;
+  openExternal(url: string): Promise<void>;
+  revealInFolder(path: string): Promise<void>;
+}

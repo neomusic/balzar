@@ -1,0 +1,7 @@
+dist
+target
+gen
+icons
+node_modules
+shots
+bun.lock

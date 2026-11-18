@@ -1,0 +1,8 @@
+{
+  "printWidth": 140,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "plugins": ["prettier-plugin-tailwindcss"],
+  "tailwindStylesheet": "./web/styles.css",
+  "tailwindFunctions": ["cx"]
+}

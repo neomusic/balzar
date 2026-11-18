@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "name": "provider kinds in original",
+      "group": "providers",
+      "value": "Github, Beanstalk, Bitbucket, Custom, AzureDevOps, AzureDevOpsServer, GitLab, GitSwarm, GitHubEnterprise, GitLabEnterprise, BitbucketServer, Gitea, GiteaSelfHosted",
+      "source": "Tower.Core.dll enum ServiceType 0x02000085"
+    },
+    {
+      "name": "provider kinds in Babele",
+      "group": "providers",
+      "value": "github, github-enterprise, gitlab, gitlab-self-managed, bitbucket, bitbucket-server, azure-devops, azure-devops-server, gitea, gitea-self-hosted, custom",
+      "source": "Tower.Core.dll enum ServiceType 0x02000085 (Beanstalk, GitSwarm left out)"
+    },
+    {
+      "name": "account authentication types",
+      "group": "providers",
+      "value": "Basic, Token, OAuth, Http, Ssh, Alternate, NTLM, PersonalAccessToken",
+      "source": "Tower.Core.dll enum AuthenticationType 0x02000084"
+    },
+    {
+      "name": "clone protocols",
+      "group": "providers",
+      "value": "Https, Ssh, Http",
+      "source": "Tower.dll enum GitTower.GUI.Models.CloneProtocol 0x020005bf"
+    },
+    {
+      "name": "trust server certificate per account",
+      "group": "providers",
+      "value": true,
+      "source": "Tower.dll ServiceAccount.TrustsServer"
+    },
+    { "name": "GitHub Enterprise API base", "group": "providers", "value": "{url}/api/v3", "estimated": true },
+    { "name": "GitLab API base", "group": "providers", "value": "{url}/api/v4", "estimated": true },
+    { "name": "Bitbucket Data Center API base", "group": "providers", "value": "{url}/rest/api/1.0", "estimated": true },
+    { "name": "Azure DevOps API base", "group": "providers", "value": "{organization or collection url}/_apis", "estimated": true },
+    { "name": "Gitea API base", "group": "providers", "value": "{url}/api/v1", "estimated": true },
+    { "name": "HTTP request timeout", "group": "providers", "value": 20, "unit": "s", "estimated": true },
+    {
+      "name": "user profile fields",
+      "group": "identity",
+      "value": "Title, UserName, UserEmail, GPGKey, SigningKeyFormat, IsSelected, Reference",
+      "source": "Tower.dll class GitTower.Generic.Settings.UserProfile"
+    },
+    {
+      "name": "signing key formats",
+      "group": "identity",
+      "value": "OpenPgp, Ssh, X509",
+      "source": "Tower.Core.dll enum KeyFormat 0x02000067"
+    },
+    {
+      "name": "identity per repository",
+      "group": "identity",
+      "value": true,
+      "source": "Tower.dll EnableUserProfileSwitching / AddRepoUserIfNotIncludedInUserProfiles"
+    },
+    {
+      "name": "SSH backends",
+      "group": "ssh",
+      "value": "Embedded, OpenSSH, Custom, OnePassword",
+      "source": "Tower.dll enum GitTower.Generic.Settings.SSHAuthenticationType"
+    },
+    {
+      "name": "SSH key types",
+      "group": "ssh",
+      "value": "RSA, DSA, ECDSA, ED25519",
+      "source": "Tower.Core.dll enum GTSSHKeyType 0x0200006d"
+    },
+    {
+      "name": "1Password agent socket (macOS)",
+      "group": "ssh",
+      "value": "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
+      "estimated": true
+    },
+    { "name": "1Password agent socket (Linux)", "group": "ssh", "value": "~/.1password/agent.sock", "estimated": true },
+    { "name": "1Password agent pipe (Windows)", "group": "ssh", "value": "\\\\.\\pipe\\openssh-ssh-agent", "estimated": true },
+    { "name": "history page size", "group": "git", "value": 300, "unit": "commits", "estimated": true },
+    { "name": "network command timeout", "group": "git", "value": 600, "unit": "s", "estimated": true },
+    { "name": "pull uses rebase", "group": "git", "value": false, "source": "main.settings PullUseRebase (written by the original)" },
+    { "name": "fetch all remotes", "group": "git", "value": false, "source": "main.settings FetchFetchAllRemotes" },
+    { "name": "fetch prunes branches", "group": "git", "value": false, "source": "main.settings FetchPruneBranches" },
+    { "name": "fetch all tags", "group": "git", "value": false, "source": "main.settings FetchFetchAllTags" },
+    { "name": "push all tags", "group": "git", "value": false, "source": "main.settings PushAllTags" },
+    { "name": "stash includes untracked files", "group": "git", "value": false, "source": "main.settings SaveStashIncludeUntrackedFiles" },
+    { "name": "applying a stash deletes it", "group": "git", "value": false, "source": "main.settings ApplyStashDeleteStash" },
+    { "name": "new branch is checked out", "group": "git", "value": false, "source": "main.settings CreateBranchCheckoutBranch" },
+    { "name": "discard without asking", "group": "git", "value": false, "source": "main.settings DiscardDiffContentWithoutAsking" },
+    { "name": "confirm empty commits", "group": "git", "value": true, "source": "main.settings DontAskToConfirmEmptyCommits=false" },
+    {
+      "name": "subject line limit",
+      "group": "editor",
+      "value": 50,
+      "unit": "characters",
+      "source": "main.settings EditorSettings.SubjectLineCharacterLimit"
+    },
+    {
+      "name": "body line limit",
+      "group": "editor",
+      "value": 72,
+      "unit": "characters",
+      "source": "main.settings EditorSettings.EditorLineCharacterLimit"
+    },
+    {
+      "name": "always show subject counter",
+      "group": "editor",
+      "value": false,
+      "source": "main.settings EditorSettings.ShowSubjectLimitCounter"
+    },
+    { "name": "long line guide", "group": "editor", "value": true, "source": "main.settings EditorSettings.ShowGuide" },
+    {
+      "name": "import global git user as identity",
+      "group": "identity",
+      "value": true,
+      "source": "main.settings GitSettings.GlobalUserProfileInitialized"
+    },
+    {
+      "name": "default SSH key source",
+      "group": "ssh",
+      "value": "system agent",
+      "source": "main.settings GitSettings.SSHAuthenticationType=0 (Embedded)"
+    },
+    { "name": "reopen last project", "group": "app", "value": true, "source": "bookmarks.settings LastOpenedBookmark" },
+    { "name": "settings backup copy", "group": "app", "value": ".bck", "source": "Settings folder: every *.settings has a *.settings.bck" },
+    {
+      "name": "launcher picks highest app-* folder without .not-finished",
+      "group": "app",
+      "value": "not needed",
+      "source": "function 0x4040a8 (Tower.exe stub)"
+    }
+  ]
+}
