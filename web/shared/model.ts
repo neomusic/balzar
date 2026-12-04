@@ -141,7 +141,21 @@ export interface Branch {
 
 export interface Remote {
   name: string;
+  /** URL Git dials, after any `url.<base>.insteadOf` rewriting. */
   fetchUrl: string;
+  pushUrl: string;
+  /** URL `.git/config` holds, which is the one to edit; the rewritten form must never be saved back. */
+  storedUrl: string;
+  /** Separate push URL, set only when `remote.<name>.pushurl` exists. */
+  storedPushUrl: string | null;
+}
+
+export interface RemoteDraft {
+  /** Name of the remote being edited; absent when adding one. */
+  original?: string;
+  name: string;
+  url: string;
+  /** Separate push URL; an empty string removes it. */
   pushUrl: string;
 }
 

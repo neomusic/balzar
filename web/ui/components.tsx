@@ -181,9 +181,9 @@ export function Page({ narrow, children }: { narrow?: boolean; children: ReactNo
   );
 }
 
-export function SectionTitle({ children, first }: { children: ReactNode; first?: boolean }) {
+export function SectionTitle({ children, first, className }: { children: ReactNode; first?: boolean; className?: string }) {
   return (
-    <div className={cx('mb-2.5 text-[11px] font-semibold tracking-[0.08em] text-faint uppercase', first ? 'mt-0' : 'mt-5.5')}>
+    <div className={cx('mb-2.5 text-[11px] font-semibold tracking-[0.08em] text-faint uppercase', first ? 'mt-0' : 'mt-5.5', className)}>
       {children}
     </div>
   );

@@ -141,8 +141,15 @@ export function parseBranches(raw: string): Branch[] {
     .filter((b) => !(b.remote && b.name.endsWith('/HEAD')));
 }
 
-export function parseRemotes(raw: string): Remote[] {
-  const remotes = new Map<string, Remote>();
+/** URLs as `git remote -v` prints them, which is after `insteadOf` rewriting. */
+export interface RemoteUrls {
+  name: string;
+  fetchUrl: string;
+  pushUrl: string;
+}
+
+export function parseRemotes(raw: string): RemoteUrls[] {
+  const remotes = new Map<string, RemoteUrls>();
   for (const line of raw.split('\n')) {
     const match = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/.exec(line.trim());
     if (!match) continue;
@@ -153,6 +160,31 @@ export function parseRemotes(raw: string): Remote[] {
     remotes.set(name, remote);
   }
   return [...remotes.values()];
+}
+
+export const REMOTE_URL_PATTERN = '^remote\\..+\\.(url|pushurl)$';
+
+/**
+ * Pairs each remote with the URL config actually holds. `git remote -v` hides it whenever a
+ * `url.<base>.insteadOf` rule rewrites the address, and editing the rewritten form would bake the
+ * alias into `.git/config`.
+ */
+export function applyStoredUrls(remotes: RemoteUrls[], entries: ConfigEntry[]): Remote[] {
+  const stored = new Map<string, { url?: string; pushUrl?: string }>();
+  for (const entry of entries) {
+    const match = /^remote\.(.+)\.(url|pushurl)$/.exec(entry.key);
+    if (!match || entry.value === null) continue;
+    const name = match[1]!;
+    const field = match[2] === 'url' ? 'url' : 'pushUrl';
+    const current = stored.get(name) ?? {};
+    // A remote may list several URLs; Git fetches from the first, so that is the one shown.
+    if (current[field] === undefined) stored.set(name, { ...current, [field]: entry.value });
+  }
+  return remotes.map((remote) => ({
+    ...remote,
+    storedUrl: stored.get(remote.name)?.url ?? remote.fetchUrl,
+    storedPushUrl: stored.get(remote.name)?.pushUrl ?? null,
+  }));
 }
 
 export function parseStashes(raw: string): Stash[] {
@@ -166,7 +198,7 @@ export function parseStashes(raw: string): Stash[] {
 }
 
 export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
-  const [status, branches, remotes, tags, stashes] = await Promise.all([
+  const [status, branches, remotes, tags, stashes, remoteConfig] = await Promise.all([
     git(ctx, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
     git(ctx, [
       'for-each-ref',
@@ -177,11 +209,12 @@ export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
     git(ctx, ['remote', '-v']),
     git(ctx, ['tag', '--sort=-creatordate']),
     git(ctx, ['stash', 'list', `--format=%gd${FIELD}%gs`], { allowFailure: true }),
+    readConfigEntries(ctx, REMOTE_URL_PATTERN),
   ]);
   return {
     status: parseStatus(status),
     branches: parseBranches(branches),
-    remotes: parseRemotes(remotes),
+    remotes: applyStoredUrls(parseRemotes(remotes), remoteConfig),
     tags: tags.split('\n').filter(Boolean),
     stashes: parseStashes(stashes),
   };

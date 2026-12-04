@@ -5,6 +5,7 @@ import type {
   Identity,
   OnePasswordStatus,
   Project,
+  RemoteDraft,
   RemoteRepository,
   RepoIdentity,
   RepoOverview,
@@ -56,6 +57,9 @@ export interface BabeleApi {
   /** The same, for every project at once, keyed by project id. */
   repoIdentities(): Promise<Record<string, RepoIdentity>>;
   applyIdentity(projectId: string): Promise<RepoIdentity>;
+  /** Adds the remote, or renames and re-points the one named in `draft.original`. */
+  saveRemote(projectId: string, draft: RemoteDraft): Promise<void>;
+  removeRemote(projectId: string, name: string): Promise<void>;
   testConnection(projectId: string): Promise<string>;
   openExternal(url: string): Promise<void>;
   revealInFolder(path: string): Promise<void>;

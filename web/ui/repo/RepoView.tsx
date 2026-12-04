@@ -281,7 +281,7 @@ export function RepoView({ project, onBack }: { project: Project; onBack(): void
           ) : view.kind === 'history' ? (
             <History project={project} refName={view.ref} version={version} />
           ) : (
-            <ProjectSettings project={project} remotes={overview.remotes} />
+            <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />
           )}
         </main>
       </div>
