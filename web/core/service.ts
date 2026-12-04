@@ -4,7 +4,7 @@ import type { BabeleApi } from '../shared/api';
 import type { Account, Identity, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
-import { git, gitNetwork, isRepository, readHistory, readOverview, topLevel, type GitContext } from './git';
+import { configSet, git, gitNetwork, isRepository, readHistory, readOverview, topLevel, type GitContext } from './git';
 import { applyIdentity, readRepoIdentity, sshEnvFor } from './identity';
 import type { Env } from './native';
 import { native } from './native';
@@ -296,6 +296,28 @@ export function createService(store: Store): BabeleApi {
       const identity = identityFor(store.project(projectId));
       if (!identity) throw new Error('Choose an identity for this project first');
       return applyIdentity(repoCtx(projectId), identity, store.settings);
+    },
+
+    /** Uses the porcelain commands so a rename carries the refspecs and tracking branches with it. */
+    async saveRemote(projectId, draft) {
+      const ctx = repoCtx(projectId);
+      const name = draft.name.trim();
+      const url = draft.url.trim();
+      if (!name || /\s/.test(name)) throw new Error('A remote name cannot be empty or hold spaces');
+      if (!url) throw new Error('The remote needs a URL');
+      if (draft.original) {
+        if (draft.original !== name) await git(ctx, ['remote', 'rename', draft.original, name]);
+        await git(ctx, ['remote', 'set-url', name, url]);
+      } else {
+        await git(ctx, ['remote', 'add', name, url]);
+      }
+      const pushUrl = draft.pushUrl.trim();
+      if (pushUrl) await git(ctx, ['remote', 'set-url', '--push', name, pushUrl]);
+      else await configSet(ctx, `remote.${name}.pushurl`, null);
+    },
+
+    async removeRemote(projectId, name) {
+      await git(repoCtx(projectId), ['remote', 'remove', name]);
     },
 
     async testConnection(projectId) {

@@ -10,11 +10,13 @@ import {
   KeyValues,
   List,
   ListRow,
+  Modal,
   Page,
   PageHeader,
   ProviderMark,
   SectionTitle,
   Select,
+  inputClass,
 } from '../components';
 import { confirmAction } from '../confirm';
 import { useApp } from '../context';
@@ -36,9 +38,101 @@ function ConfigRow({ value, missing }: { value: ConfigValue | null; missing: str
   );
 }
 
-export function ProjectSettings({ project, remotes }: { project: Project; remotes: Remote[] }) {
+/**
+ * Editing a remote is rare enough to live behind a dialog. The URL field carries what `.git/config`
+ * holds, never the form `git remote -v` prints: saving a rewritten address would turn a host alias
+ * from the user's own ssh setup into the repository's permanent URL.
+ */
+function RemoteDialog({ project, remote, onClose, onSaved }: { project: Project; remote?: Remote; onClose(): void; onSaved(): void }) {
+  const { api, attempt, busy } = useApp();
+  const [name, setName] = useState(remote?.name ?? 'origin');
+  const [url, setUrl] = useState(remote?.storedUrl ?? '');
+  const [pushUrl, setPushUrl] = useState(remote?.storedPushUrl ?? '');
+
+  const rewritten = remote && remote.fetchUrl !== remote.storedUrl ? remote.fetchUrl : null;
+
+  const run = async (action: () => Promise<void>, success: string) => {
+    const done = await attempt(async () => {
+      await action();
+      return true;
+    }, success);
+    if (done) {
+      onSaved();
+      onClose();
+    }
+  };
+
+  const remove = async () => {
+    if (!remote) return;
+    const confirmed = await confirmAction(
+      `"${remote.name}" is removed from this repository, along with its remote-tracking branches. Nothing on the server changes.`,
+      'Remove remote',
+      'Remove',
+    );
+    if (confirmed) await run(() => api.removeRemote(project.id, remote.name), 'Remote removed');
+  };
+
+  return (
+    <Modal
+      title={remote ? `Edit remote "${remote.name}"` : 'Add remote'}
+      onClose={onClose}
+      footer={
+        <>
+          {remote && (
+            <Button variant="danger" icon="trash" onClick={remove} disabled={busy}>
+              Remove
+            </Button>
+          )}
+          <span className="flex-1" />
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            icon="check"
+            disabled={busy}
+            onClick={() => run(() => api.saveRemote(project.id, { original: remote?.name, name, url, pushUrl }), 'Remote saved')}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
+      <Field label="Name" hint="Renaming carries the remote-tracking branches and refspecs along.">
+        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="origin" spellCheck={false} />
+      </Field>
+      <Field label="URL" hint="SSH or HTTPS, exactly as it should be written in .git/config.">
+        <input
+          className={`${inputClass} font-mono text-xs`}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="git@github.com:owner/repository.git"
+          spellCheck={false}
+        />
+      </Field>
+      <Field label="Push URL" hint="Leave empty to push where you fetch from.">
+        <input
+          className={`${inputClass} font-mono text-xs`}
+          value={pushUrl}
+          onChange={(e) => setPushUrl(e.target.value)}
+          placeholder="Optional"
+          spellCheck={false}
+        />
+      </Field>
+      {rewritten && (
+        <Callout icon="link">
+          <span>
+            An <span className="font-mono">insteadOf</span> rule in your Git config rewrites this to{' '}
+            <span className="font-mono text-fg">{rewritten}</span> when connecting. Babele saves what you type, not the rewritten form.
+          </span>
+        </Callout>
+      )}
+    </Modal>
+  );
+}
+
+export function ProjectSettings({ project, remotes, onChanged }: { project: Project; remotes: Remote[]; onChanged(): void }) {
   const { api, snapshot, attempt } = useApp();
   const [repo, setRepo] = useState<RepoIdentity | null>(null);
+  const [editingRemote, setEditingRemote] = useState<{ remote?: Remote } | null>(null);
   const identity = snapshot.identities.find((i) => i.id === (project.identityId ?? snapshot.settings.defaultIdentityId));
   const account = snapshot.accounts.find((a) => a.id === project.accountId);
   const origin = remotes.find((r) => r.name === 'origin') ?? remotes[0];
@@ -152,7 +246,14 @@ export function ProjectSettings({ project, remotes }: { project: Project; remote
         />
       </Card>
 
-      <SectionTitle>Remotes</SectionTitle>
+      <div className="mt-5.5 mb-2.5 flex items-center justify-between gap-3">
+        <SectionTitle first className="mb-0">
+          Remotes
+        </SectionTitle>
+        <Button small variant="ghost" icon="plus" onClick={() => setEditingRemote({})}>
+          Add remote
+        </Button>
+      </div>
       <List>
         {remotes.length === 0 && <ListRow>No remotes configured</ListRow>}
         {remotes.map((r) => {
@@ -162,17 +263,24 @@ export function ProjectSettings({ project, remotes }: { project: Project; remote
               {remoteAccount ? <ProviderMark kind={remoteAccount.provider} /> : <Icon name="server" />}
               <div className="min-w-0 flex-1">
                 <strong>{r.name}</strong>
-                <div className="truncate font-mono text-xs text-muted">{r.fetchUrl}</div>
+                <div className="truncate font-mono text-xs text-muted" title={r.storedUrl}>
+                  {r.fetchUrl}
+                </div>
               </div>
               {r.name === 'origin' && (
                 <Button small icon="link" onClick={() => attempt(() => api.testConnection(project.id), 'Connection works')}>
                   Test connection
                 </Button>
               )}
+              <Button small variant="ghost" icon="settings" title={`Edit ${r.name}`} onClick={() => setEditingRemote({ remote: r })} />
             </ListRow>
           );
         })}
       </List>
+
+      {editingRemote && (
+        <RemoteDialog project={project} remote={editingRemote.remote} onClose={() => setEditingRemote(null)} onSaved={onChanged} />
+      )}
     </Page>
   );
 }

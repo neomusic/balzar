@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseBranches, parseConfigEntries, parseLog, parseRemotes, parseStatus } from './git';
+import { applyStoredUrls, parseBranches, parseConfigEntries, parseLog, parseRemotes, parseStatus } from './git';
 
 describe('parseStatus', () => {
   test('reads branch headers and every entry kind', () => {
@@ -64,6 +64,34 @@ test('parseBranches reads tracking info and skips remote HEAD', () => {
 test('parseRemotes merges fetch and push urls', () => {
   const raw = 'origin\thttps://a/x.git (fetch)\norigin\tgit@a:x.git (push)\n';
   expect(parseRemotes(raw)).toEqual([{ name: 'origin', fetchUrl: 'https://a/x.git', pushUrl: 'git@a:x.git' }]);
+});
+
+describe('applyStoredUrls', () => {
+  const entry = (key: string, value: string | null) => ({ key, value, scope: 'local' as const, origin: '.git/config' });
+  const remote = { name: 'origin', fetchUrl: 'git@github-personal:ada/x.git', pushUrl: 'git@github-personal:ada/x.git' };
+
+  test('keeps the config URL apart from the one insteadOf rewrites', () => {
+    const [merged] = applyStoredUrls([remote], [entry('remote.origin.url', 'git@github.com:ada/x.git')]);
+    expect(merged).toEqual({ ...remote, storedUrl: 'git@github.com:ada/x.git', storedPushUrl: null });
+  });
+
+  test('reads a separate push URL and handles a remote whose name holds dots', () => {
+    const upstream = { name: 'my.fork', fetchUrl: 'https://a/x.git', pushUrl: 'https://b/x.git' };
+    const [merged] = applyStoredUrls(
+      [upstream],
+      [entry('remote.my.fork.url', 'https://a/x.git'), entry('remote.my.fork.pushurl', 'https://b/x.git')],
+    );
+    expect(merged).toMatchObject({ storedUrl: 'https://a/x.git', storedPushUrl: 'https://b/x.git' });
+  });
+
+  test('keeps the first of several fetch URLs and falls back when config says nothing', () => {
+    const [first] = applyStoredUrls(
+      [remote],
+      [entry('remote.origin.url', 'https://a/x.git'), entry('remote.origin.url', 'https://b/x.git')],
+    );
+    expect(first).toMatchObject({ storedUrl: 'https://a/x.git' });
+    expect(applyStoredUrls([remote], [entry('remote.origin.url', null)])[0]).toMatchObject({ storedUrl: remote.fetchUrl });
+  });
 });
 
 describe('parseConfigEntries', () => {

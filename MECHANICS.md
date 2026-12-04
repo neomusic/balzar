@@ -79,6 +79,13 @@ others the account user name.
 A remote is matched to an account by host; Azure DevOps also matches `ssh.dev.azure.com` and
 `vs-ssh.visualstudio.com`, GitHub `ssh.github.com`, Bitbucket `altssh.bitbucket.org` (estimated).
 
+Remotes can be added, renamed, re-pointed and removed from the project configuration, through
+`git remote add` / `rename` / `set-url` / `remove` so refspecs and remote-tracking branches follow a
+rename. Two URLs are kept per remote: the one `git remote -v` prints, which is what Git dials, and
+the one `.git/config` stores. They differ whenever a `url.<base>.insteadOf` rule maps a canonical
+address onto a per-account host alias, and the editor always carries the stored form — saving the
+rewritten one would turn a local ssh alias into the repository's permanent URL.
+
 ## Identities (user profiles)
 
 | Value                                                                                                     | Source                                                               |
