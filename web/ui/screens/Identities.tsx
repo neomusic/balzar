@@ -54,7 +54,7 @@ export function Identities() {
       {snapshot.identities.length === 0 ? (
         <Card>
           <Empty icon="user" title="No identities yet">
-            <span>Create one for work and one for personal projects; Babele writes the right one into each repository.</span>
+            <span>Create one for work and one for personal projects; Balzar writes the right one into each repository.</span>
             <Button icon="plus" variant="primary" onClick={() => setEditing({ ...blank })}>
               New identity
             </Button>
@@ -167,7 +167,7 @@ function IdentityDialog({ draft: initial, onClose }: { draft: Draft; onClose(): 
         </>
       }
     >
-      <Field label="Name in Babele">
+      <Field label="Name in Balzar">
         <input
           className={inputClass}
           placeholder="Work, Personal, Client…"

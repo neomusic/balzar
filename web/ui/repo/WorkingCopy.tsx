@@ -112,7 +112,7 @@ export function WorkingCopy({
   const staged = useMemo(() => status.changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked'), [status]);
   const unstaged = useMemo(() => status.changes.filter((c) => c.worktree !== 'unmodified'), [status]);
 
-  // Without a Babele identity the commit is still authored by whatever Git resolves for this folder.
+  // Without a Balzar identity the commit is still authored by whatever Git resolves for this folder.
   const resolved = describeRepoIdentity(repoIdentity ?? null);
   const author = identity
     ? `${identity.userName} <${identity.userEmail}>${identity.signing !== 'none' ? ' · signed' : ''}`

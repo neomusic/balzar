@@ -36,7 +36,7 @@ export async function sshCommandFor(identity: Identity | undefined, settings: Se
   }
 }
 
-/** Environment for git processes Babele spawns, so the identity works even before it is written to the repo. */
+/** Environment for git processes Balzar spawns, so the identity works even before it is written to the repo. */
 export async function sshEnvFor(identity: Identity | undefined, settings: Settings): Promise<Env> {
   const command = await sshCommandFor(identity, settings);
   const env: Env = {};
@@ -98,7 +98,7 @@ const IDENTITY_PATTERN = '^(user\\.(name|email|signingkey)|core\\.sshcommand|gpg
 
 /**
  * The identity Git really uses here. Reading the resolved config rather than `.git/config` alone is
- * what lets Babele see a per-folder setup — `includeIf "gitdir:…"` in `~/.gitconfig` — instead of
+ * what lets Balzar see a per-folder setup — `includeIf "gitdir:…"` in `~/.gitconfig` — instead of
  * reporting a repository as having no identity and offering to write one over it.
  */
 export async function readRepoIdentity(ctx: GitContext): Promise<RepoIdentity> {

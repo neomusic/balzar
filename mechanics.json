@@ -8,7 +8,7 @@
       "source": "Tower.Core.dll enum ServiceType 0x02000085"
     },
     {
-      "name": "provider kinds in Babele",
+      "name": "provider kinds in Balzar",
       "group": "providers",
       "value": "github, github-enterprise, gitlab, gitlab-self-managed, bitbucket, bitbucket-server, azure-devops, azure-devops-server, gitea, gitea-self-hosted, custom",
       "source": "Tower.Core.dll enum ServiceType 0x02000085 (Beanstalk, GitSwarm left out)"

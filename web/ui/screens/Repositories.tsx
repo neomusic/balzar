@@ -22,7 +22,7 @@ import {
 import { useApp } from '../context';
 
 /**
- * Shown when no Babele identity covers the project: Git may still have one for that folder, through
+ * Shown when no Balzar identity covers the project: Git may still have one for that folder, through
  * `~/.gitconfig` or an includeIf rule. Undefined means not read yet, so nothing is claimed too early.
  */
 function RepoIdentityBadge({ repo }: { repo: RepoIdentity | null | undefined }) {

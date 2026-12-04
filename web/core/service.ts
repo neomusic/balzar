@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
-import type { BabeleApi } from '../shared/api';
+import type { BalzarApi } from '../shared/api';
 import type { Account, Identity, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
@@ -31,7 +31,7 @@ export async function importGlobalIdentity(store: Store): Promise<void> {
   await store.updateSettings({ globalIdentityImported: true });
 }
 
-export function createService(store: Store): BabeleApi {
+export function createService(store: Store): BalzarApi {
   const identityFor = (project: Project): Identity | undefined =>
     store.identity(project.identityId) ?? store.identity(store.settings.defaultIdentityId);
 

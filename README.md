@@ -1,4 +1,4 @@
-# Babele
+# Balzar
 
 Desktop Git client for Linux, Windows and macOS where every project carries its own identity:
 user name, email, SSH key (key file or 1Password) and commit signing. Works with GitHub, GitLab,
@@ -31,8 +31,8 @@ bun run test
 bun run format
 ```
 
-The binary lands in `target/release/babele`. `babele <folder>` opens a repository directly,
-`babele --screenshot shot.png` renders the main window to a PNG and exits, and `BABELE_DATA_DIR`
+The binary lands in `target/release/balzar`. `balzar <folder>` opens a repository directly,
+`balzar --screenshot shot.png` renders the main window to a PNG and exits, and `BALZAR_DATA_DIR`
 points the app at a separate data folder (portable installs, testing).
 
 ## Identities and 1Password
@@ -42,7 +42,7 @@ into the repository's `.git/config`, so terminals and IDEs pick it up too. With 
 public key is pinned through `IdentitiesOnly` while the private key never leaves the 1Password agent;
 enable **Settings → Developer → Use the SSH agent** in 1Password first.
 
-If you already sort identities by folder with `includeIf "gitdir:…"`, Babele stays out of the way: it
+If you already sort identities by folder with `includeIf "gitdir:…"`, Balzar stays out of the way: it
 reads the identity Git resolves for each repository, shows it with the file it comes from, and only
 writes into `.git/config` when you ask — with a confirmation when that would override an inherited
 setting.

@@ -5,7 +5,7 @@ import { base64 } from './platform';
 
 /** Requests go through Rust: enterprise servers often need a per-account certificate policy the webview can't apply. */
 function request(url: string, headers: Record<string, string>, trustServer: boolean): Promise<HttpResult> {
-  return native.httpGet(url, { Accept: 'application/json', 'User-Agent': 'Babele', ...headers }, trustServer);
+  return native.httpGet(url, { Accept: 'application/json', 'User-Agent': 'Balzar', ...headers }, trustServer);
 }
 
 async function getJson<T>(url: string, headers: Record<string, string>, trustServer: boolean): Promise<T> {

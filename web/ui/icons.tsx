@@ -58,15 +58,15 @@ export function Logo({ size = 34 }: { size?: number }): ReactElement {
     [14, 6, 4, 4],
   ] as const;
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-label="Babele">
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-label="Balzar">
       <defs>
-        <linearGradient id="babele-tier" x1="0" x2="1">
+        <linearGradient id="balzar-tier" x1="0" x2="1">
           <stop offset="0" stopColor="#7c6cf6" />
           <stop offset="1" stopColor="#38bdf8" />
         </linearGradient>
       </defs>
       {tiers.map(([x, y, w, h], i) => (
-        <rect key={i} x={x} y={y} width={w} height={h} rx={1} fill="url(#babele-tier)" opacity={1 - i * 0.08} />
+        <rect key={i} x={x} y={y} width={w} height={h} rx={1} fill="url(#balzar-tier)" opacity={1 - i * 0.08} />
       ))}
     </svg>
   );

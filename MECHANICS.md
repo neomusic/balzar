@@ -1,6 +1,6 @@
-# Babele — behaviour sheet
+# Balzar — behaviour sheet
 
-Babele is an original Git client. The reference program (a .NET 8 / WPF Git client) was studied
+Balzar is an original Git client. The reference program (a .NET 8 / WPF Git client) was studied
 statically. **observed** values come from its decompiled code, its metadata or the settings file it
 wrote; **estimated** values come from the public documentation of Git, OpenSSH, 1Password and each
 hosting API.
@@ -13,7 +13,7 @@ hosting API.
     `\.not-finished` marker, keeps the highest version starting from `"0.0.0"` (comparison in
     `FUN_004014ca`, 0x4014ca) and hands the winner to `FUN_00405940` (0x405940), which builds
     `<install>\app-<version>\…` and starts it.
-  - Babele needs no launcher: Tauri installers update in place. Nothing from it is reused.
+  - Balzar needs no launcher: Tauri installers update in place. Nothing from it is reused.
 - The client itself lives in `Tower.dll`, `Tower.Core.dll`, `Tower.GitLib.dll` and `AskPass.dll`.
   All four carry a method-body protector: every inspected body is a stub (`ldnull; ret` or
   `nop; ret`, for example `GitHubEnterpriseApi.get_ApiURL` token 0x0600047b and the
@@ -25,9 +25,9 @@ hosting API.
 ## Settings written by the reference client
 
 From `%LOCALAPPDATA%\fournova\Tower\Settings\main.settings` and `bookmarks.settings`
-(evidence ev_a3365dda…, ev_676eb930…). Babele uses the same defaults:
+(evidence ev_a3365dda…, ev_676eb930…). Balzar uses the same defaults:
 
-| Setting in the original                                                                           | Value                 | Babele                                                                                              |
+| Setting in the original                                                                           | Value                 | Balzar                                                                                              |
 | ------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
 | `FetchFetchAllRemotes` / `FetchPruneBranches` / `FetchFetchAllTags`                               | false / false / false | `git fetch --progress` with `--all`, `--prune`, `--tags` only when enabled                          |
 | `PullUseRebase`                                                                                   | false                 | `git pull --no-rebase` (merge), `--rebase` when enabled                                             |
@@ -44,9 +44,9 @@ From `%LOCALAPPDATA%\fournova\Tower\Settings\main.settings` and `bookmarks.setti
 | `GitSettings.UserProfiles[]` `{Title, UserName, UserEmail, GPGKey, SigningKeyFormat, IsSelected}` | —                     | `Identity` (plus SSH key source)                                                                    |
 | `GitSettings.GlobalUserProfileInitialized`                                                        | true                  | first start imports `git config --global user.name/email` as an identity (`globalIdentityImported`) |
 | `GitSettings.SSHAuthenticationType`                                                               | 0 = Embedded          | default identity key source is the system agent                                                     |
-| `GitSettings.UseGitCredentialManager`                                                             | true                  | Babele injects account tokens itself and leaves the user's credential helper untouched              |
+| `GitSettings.UseGitCredentialManager`                                                             | true                  | Balzar injects account tokens itself and leaves the user's credential helper untouched              |
 | `bookmarks.settings` `LastOpenedBookmark`                                                         | ""                    | `lastOpenedProjectId`: reopened on start, cleared when going back to the list                       |
-| every `*.settings` has a `*.settings.bck` twin                                                    | —                     | `babele.json.bck` written before each save and read if the main file is unreadable                  |
+| every `*.settings` has a `*.settings.bck` twin                                                    | —                     | `balzar.json.bck` written before each save and read if the main file is unreadable                  |
 
 ## Hosting providers
 
@@ -58,7 +58,7 @@ From `%LOCALAPPDATA%\fournova\Tower\Settings\main.settings` and `bookmarks.setti
 | Account fields: Url, UserName, Email, AvatarUrl, ServiceType, CloneProtocol, TrustsServer, KeyFilePath                                                                                                    | observed — `Tower.dll` class `ServiceAccount` (ev_aa354e78…)       |
 | Enterprise servers may use untrusted certificates (`TrustsServer`, `ServerTrustError`)                                                                                                                    | observed — type/member names                                       |
 
-Babele implements every live service kind except Beanstalk and GitSwarm (both discontinued
+Balzar implements every live service kind except Beanstalk and GitSwarm (both discontinued
 platforms), using personal access tokens stored in the OS keychain. Each account remembers its
 clone protocol and whether to trust the server's certificate.
 
@@ -95,13 +95,13 @@ rewritten one would turn a local ssh alias into the repository's permanent URL.
 | Per-repository profile switching (`EnableUserProfileSwitching`, `AddRepoUserIfNotIncludedInUserProfiles`) | observed — member names                                              |
 | SSH key types: RSA, DSA, ECDSA, ED25519                                                                   | observed — `Tower.Core.dll` enum `GTSSHKeyType` (0x0200006d)         |
 
-Babele adds the SSH key to the identity, so one choice per project sets name, email, key and signing.
+Balzar adds the SSH key to the identity, so one choice per project sets name, email, key and signing.
 Applying an identity writes to the repository's local config: `user.name`, `user.email`,
 `core.sshCommand`, `gpg.format`, `user.signingkey`, `gpg.ssh.program`, `commit.gpgsign`, `tag.gpgsign`.
 
 A project with no identity of its own is not a project without an identity. Git may already have one
 for that folder, from `~/.gitconfig` or from a file an `includeIf "gitdir:…"` block pulls in — a
-common way to keep work and personal commits apart. Babele therefore reads what Git itself resolves,
+common way to keep work and personal commits apart. Balzar therefore reads what Git itself resolves,
 with one `git config -z --show-scope --show-origin --get-regexp` per repository (needs Git 2.26 for
 `--show-scope`), and shows that author with the file behind it instead of reporting "No identity".
 Nothing is written until "Apply to repository" is pressed, and when the current values are inherited
@@ -134,4 +134,4 @@ Key source per identity:
 Status `git status --porcelain=v2 --branch -z --untracked-files=all`; history
 `git log --date-order -n300`; pull is fast-forward only; the first push sets the upstream on
 `origin`; network commands time out after 10 minutes; host keys of new servers are accepted on
-first use (`StrictHostKeyChecking=accept-new`) for commands Babele runs itself.
+first use (`StrictHostKeyChecking=accept-new`) for commands Balzar runs itself.
