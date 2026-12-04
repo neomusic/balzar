@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseBranches, parseLog, parseRemotes, parseStatus } from './git';
+import { parseBranches, parseConfigEntries, parseLog, parseRemotes, parseStatus } from './git';
 
 describe('parseStatus', () => {
   test('reads branch headers and every entry kind', () => {
@@ -64,4 +64,38 @@ test('parseBranches reads tracking info and skips remote HEAD', () => {
 test('parseRemotes merges fetch and push urls', () => {
   const raw = 'origin\thttps://a/x.git (fetch)\norigin\tgit@a:x.git (push)\n';
   expect(parseRemotes(raw)).toEqual([{ name: 'origin', fetchUrl: 'https://a/x.git', pushUrl: 'git@a:x.git' }]);
+});
+
+describe('parseConfigEntries', () => {
+  const record = (scope: string, origin: string, pair: string) => `${scope}\0${origin}\0${pair}\0`;
+
+  test('keeps scope and origin, and reports an includeIf file as its own origin', () => {
+    const raw = [
+      record('global', 'file:/home/ada/.gitconfig', 'gpg.format\nssh'),
+      record('global', 'file:/home/ada/.config/git/ident-personal.gitconfig', 'user.email\nada@example.com'),
+      record('local', 'file:.git/config', 'user.email\nada@work.example'),
+    ].join('');
+
+    expect(parseConfigEntries(raw)).toEqual([
+      { key: 'gpg.format', value: 'ssh', scope: 'global', origin: '/home/ada/.gitconfig' },
+      { key: 'user.email', value: 'ada@example.com', scope: 'global', origin: '/home/ada/.config/git/ident-personal.gitconfig' },
+      { key: 'user.email', value: 'ada@work.example', scope: 'local', origin: '.git/config' },
+    ]);
+  });
+
+  test('reads a key written with no value as null, and keeps values holding newlines', () => {
+    const raw = record('local', 'file:.git/config', 'commit.gpgsign') + record('local', 'file:.git/config', 'alias.lg\nlog\n--graph');
+    expect(parseConfigEntries(raw)).toEqual([
+      { key: 'commit.gpgsign', value: null, scope: 'local', origin: '.git/config' },
+      { key: 'alias.lg', value: 'log\n--graph', scope: 'local', origin: '.git/config' },
+    ]);
+  });
+
+  test('falls back to an unknown scope and tolerates no matches at all', () => {
+    expect(parseConfigEntries(record('submodule', 'blob:HEAD:.gitmodules', 'user.name\nAda'))[0]).toMatchObject({
+      scope: 'unknown',
+      origin: 'blob:HEAD:.gitmodules',
+    });
+    expect(parseConfigEntries('')).toEqual([]);
+  });
 });

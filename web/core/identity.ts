@@ -1,5 +1,5 @@
-import type { AppliedIdentity, Identity, Settings } from '../shared/model';
-import { configGet, configSet, type GitContext } from './git';
+import type { Identity, RepoIdentity, Settings } from '../shared/model';
+import { configSet, readConfigEntries, type GitContext } from './git';
 import { native, type Env } from './native';
 import { agentEnv, onePasswordSignerPath, sshBinary } from './onepassword';
 import { isWindows, sha256Hex } from './platform';
@@ -68,7 +68,8 @@ async function signingFor(identity: Identity): Promise<SigningConfig> {
   return off;
 }
 
-export async function applyIdentity(ctx: GitContext, identity: Identity, settings: Settings): Promise<AppliedIdentity> {
+/** Writing an identity pins it in `.git/config`, which shadows anything the user's own files set for this folder. */
+export async function applyIdentity(ctx: GitContext, identity: Identity, settings: Settings): Promise<RepoIdentity> {
   const signing = await signingFor(identity);
   const entries: [string, string | null][] = [
     ['user.name', identity.userName || null],
@@ -81,18 +82,38 @@ export async function applyIdentity(ctx: GitContext, identity: Identity, setting
     ['tag.gpgsign', signing.sign],
   ];
   for (const [key, value] of entries) await configSet(ctx, key, value);
-  return readAppliedIdentity(ctx);
+  return readRepoIdentity(ctx);
 }
 
-export async function readAppliedIdentity(ctx: GitContext): Promise<AppliedIdentity> {
-  const [userName, userEmail, sshCommand, signingKey, gpgFormat] = await Promise.all(
-    ['user.name', 'user.email', 'core.sshCommand', 'user.signingkey', 'gpg.format'].map((key) => configGet(ctx, key)),
-  );
-  return {
-    userName: userName ?? null,
-    userEmail: userEmail ?? null,
-    sshCommand: sshCommand ?? null,
-    signingKey: signingKey ?? null,
-    gpgFormat: gpgFormat ?? null,
+const IDENTITY_KEYS: Record<string, keyof RepoIdentity> = {
+  'user.name': 'userName',
+  'user.email': 'userEmail',
+  'core.sshcommand': 'sshCommand',
+  'user.signingkey': 'signingKey',
+  'gpg.format': 'gpgFormat',
+  'commit.gpgsign': 'commitSign',
+};
+
+const IDENTITY_PATTERN = '^(user\\.(name|email|signingkey)|core\\.sshcommand|gpg\\.format|commit\\.gpgsign)$';
+
+/**
+ * The identity Git really uses here. Reading the resolved config rather than `.git/config` alone is
+ * what lets Babele see a per-folder setup — `includeIf "gitdir:…"` in `~/.gitconfig` — instead of
+ * reporting a repository as having no identity and offering to write one over it.
+ */
+export async function readRepoIdentity(ctx: GitContext): Promise<RepoIdentity> {
+  const identity: RepoIdentity = {
+    userName: null,
+    userEmail: null,
+    sshCommand: null,
+    signingKey: null,
+    gpgFormat: null,
+    commitSign: null,
   };
+  // Entries arrive lowest precedence first, so a later definition simply overwrites an earlier one.
+  for (const entry of await readConfigEntries(ctx, IDENTITY_PATTERN)) {
+    const field = IDENTITY_KEYS[entry.key];
+    if (field) identity[field] = { value: entry.value, scope: entry.scope, origin: entry.origin };
+  }
+  return identity;
 }

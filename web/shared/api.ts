@@ -1,12 +1,12 @@
 import type {
   Account,
   AccountDraft,
-  AppliedIdentity,
   Commit,
   Identity,
   OnePasswordStatus,
   Project,
   RemoteRepository,
+  RepoIdentity,
   RepoOverview,
   Settings,
   Snapshot,
@@ -51,8 +51,11 @@ export interface BabeleApi {
   push(projectId: string): Promise<string>;
   stashSave(projectId: string, message: string): Promise<void>;
   stashApply(projectId: string, index: number): Promise<void>;
-  appliedIdentity(projectId: string): Promise<AppliedIdentity>;
-  applyIdentity(projectId: string): Promise<AppliedIdentity>;
+  /** What Git resolves for the repository, including anything inherited from the user's own config. */
+  repoIdentity(projectId: string): Promise<RepoIdentity>;
+  /** The same, for every project at once, keyed by project id. */
+  repoIdentities(): Promise<Record<string, RepoIdentity>>;
+  applyIdentity(projectId: string): Promise<RepoIdentity>;
   testConnection(projectId: string): Promise<string>;
   openExternal(url: string): Promise<void>;
   revealInFolder(path: string): Promise<void>;

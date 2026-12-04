@@ -92,6 +92,15 @@ Babele adds the SSH key to the identity, so one choice per project sets name, em
 Applying an identity writes to the repository's local config: `user.name`, `user.email`,
 `core.sshCommand`, `gpg.format`, `user.signingkey`, `gpg.ssh.program`, `commit.gpgsign`, `tag.gpgsign`.
 
+A project with no identity of its own is not a project without an identity. Git may already have one
+for that folder, from `~/.gitconfig` or from a file an `includeIf "gitdir:…"` block pulls in — a
+common way to keep work and personal commits apart. Babele therefore reads what Git itself resolves,
+with one `git config -z --show-scope --show-origin --get-regexp` per repository (needs Git 2.26 for
+`--show-scope`), and shows that author with the file behind it instead of reporting "No identity".
+Nothing is written until "Apply to repository" is pressed, and when the current values are inherited
+rather than local that button asks first: `.git/config` wins over every per-folder rule the user set
+up, so overriding one is their decision, not a side effect of opening the repository.
+
 ## SSH and 1Password
 
 | Value                                                                                                                                                                  | Source                                                                        |

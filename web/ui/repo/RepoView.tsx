@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { Project, RepoOverview } from '../../shared/model';
+import { describeRepoIdentity } from '../../shared/identity';
+import type { Project, RepoIdentity, RepoOverview } from '../../shared/model';
 import { Badge, Button, Checkbox, Empty, Field, Modal, Page, Spinner, inputClass } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
@@ -79,6 +80,7 @@ function ToolbarButton({
 export function RepoView({ project, onBack }: { project: Project; onBack(): void }) {
   const { api, snapshot, attempt, notify, busy } = useApp();
   const [overview, setOverview] = useState<RepoOverview | null>(null);
+  const [repoIdentity, setRepoIdentity] = useState<RepoIdentity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ kind: 'changes' });
   const [version, setVersion] = useState(0);
@@ -87,7 +89,9 @@ export function RepoView({ project, onBack }: { project: Project; onBack(): void
 
   const reload = useCallback(async () => {
     try {
-      setOverview(await api.overview(project.id));
+      const [next, resolved] = await Promise.all([api.overview(project.id), api.repoIdentity(project.id)]);
+      setOverview(next);
+      setRepoIdentity(resolved);
       setError(null);
       setVersion((v) => v + 1);
     } catch (e) {
@@ -114,6 +118,7 @@ export function RepoView({ project, onBack }: { project: Project; onBack(): void
   };
 
   const identity = snapshot.identities.find((i) => i.id === (project.identityId ?? snapshot.settings.defaultIdentityId));
+  const inheritedAuthor = describeRepoIdentity(repoIdentity);
 
   if (error) {
     return (
@@ -184,11 +189,14 @@ export function RepoView({ project, onBack }: { project: Project; onBack(): void
         <button
           type="button"
           onClick={() => setView({ kind: 'settings' })}
-          title="Project identity"
-          className="flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-[11px] font-medium text-[#b9b0ff]"
+          title={identity ? 'Project identity' : 'Identity resolved by Git for this folder'}
+          className={cx(
+            'flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium',
+            identity ? 'bg-accent-soft text-[#b9b0ff]' : inheritedAuthor ? 'bg-panel-hover text-muted' : 'bg-warning/15 text-warning',
+          )}
         >
           <Icon name="user" size={12} />
-          {identity ? `${identity.title} · ${identity.userEmail}` : 'Global identity'}
+          {identity ? `${identity.title} · ${identity.userEmail}` : (inheritedAuthor ?? 'No identity')}
         </button>
       </header>
 
@@ -269,7 +277,7 @@ export function RepoView({ project, onBack }: { project: Project; onBack(): void
           {!overview ? (
             <Empty icon="repo" title="Reading repository…" />
           ) : view.kind === 'changes' ? (
-            <WorkingCopy project={project} status={overview.status} identity={identity} onChanged={reload} />
+            <WorkingCopy project={project} status={overview.status} identity={identity} repoIdentity={repoIdentity} onChanged={reload} />
           ) : view.kind === 'history' ? (
             <History project={project} refName={view.ref} version={version} />
           ) : (
