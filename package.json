@@ -15,7 +15,8 @@
     "bundle": "bun scripts/build.mjs && tailwindcss -i web/styles.css -o dist/styles.css --minify",
     "build": "bun run typecheck && bun run bundle && cargo build --release",
     "package": "bun run typecheck && tauri build",
-    "dev": "tauri"
+    "dev": "tauri dev",
+    "dev:web": "bun scripts/build.mjs --watch"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",

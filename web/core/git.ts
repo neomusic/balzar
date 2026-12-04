@@ -1,4 +1,4 @@
-import type { Branch, ChangeKind, Commit, FileChange, Remote, RepoOverview, RepoStatus, Stash } from '../shared/model';
+import type { Branch, ChangeKind, Commit, ConfigScope, FileChange, Remote, RepoOverview, RepoStatus, Stash } from '../shared/model';
 import type { Env } from './native';
 import { run, type RunResult } from './process';
 
@@ -207,6 +207,44 @@ export async function topLevel(ctx: GitContext): Promise<string> {
 export async function configGet(ctx: GitContext, key: string): Promise<string | null> {
   const out = await git(ctx, ['config', '--local', '--get', key], { allowFailure: true });
   return out.trim() || null;
+}
+
+const CONFIG_SCOPES: readonly string[] = ['system', 'global', 'local', 'worktree', 'command'];
+
+export interface ConfigEntry {
+  key: string;
+  /** Null for a key written with no value at all. */
+  value: string | null;
+  scope: ConfigScope;
+  origin: string;
+}
+
+/** `git config -z --show-scope --show-origin` writes `scope\0origin\0key\nvalue\0` per entry, lowest precedence first. */
+export function parseConfigEntries(raw: string): ConfigEntry[] {
+  const fields = raw.split('\0');
+  const entries: ConfigEntry[] = [];
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const scope = fields[i]!.trim();
+    const pair = fields[i + 2]!;
+    const split = pair.indexOf('\n');
+    entries.push({
+      key: split === -1 ? pair : pair.slice(0, split),
+      value: split === -1 ? null : pair.slice(split + 1),
+      scope: (CONFIG_SCOPES.includes(scope) ? scope : 'unknown') as ConfigScope,
+      origin: fields[i + 1]!.replace(/^file:/, ''),
+    });
+  }
+  return entries;
+}
+
+/**
+ * Every setting matching an extended regular expression, resolved the way Git resolves it for this
+ * repository: local config, the user's global files and whatever their includeIf blocks pull in.
+ * Keys are matched lowercased; `-c` options this client adds would show up with `command` scope.
+ */
+export async function readConfigEntries(ctx: GitContext, pattern: string): Promise<ConfigEntry[]> {
+  const raw = await git(ctx, ['config', '-z', '--show-scope', '--show-origin', '--get-regexp', pattern], { allowFailure: true });
+  return parseConfigEntries(raw);
 }
 
 export async function configSet(ctx: GitContext, key: string, value: string | null): Promise<void> {

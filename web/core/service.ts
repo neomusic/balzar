@@ -5,7 +5,7 @@ import type { Account, Identity, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
 import { git, gitNetwork, isRepository, readHistory, readOverview, topLevel, type GitContext } from './git';
-import { applyIdentity, readAppliedIdentity, sshEnvFor } from './identity';
+import { applyIdentity, readRepoIdentity, sshEnvFor } from './identity';
 import type { Env } from './native';
 import { native } from './native';
 import { onePasswordStatus } from './onepassword';
@@ -277,7 +277,20 @@ export function createService(store: Store): BabeleApi {
       await git(repoCtx(projectId), stashApplyArgs(store.settings.git, index));
     },
 
-    appliedIdentity: (projectId) => readAppliedIdentity(repoCtx(projectId)),
+    repoIdentity: (projectId) => readRepoIdentity(repoCtx(projectId)),
+
+    /** One entry per readable project; a folder that moved or was deleted is simply left out. */
+    async repoIdentities() {
+      const read = async (project: Project) => {
+        try {
+          return [project.id, await readRepoIdentity(baseCtx(project.path))] as const;
+        } catch {
+          return null;
+        }
+      };
+      const entries = await Promise.all(store.projects.map(read));
+      return Object.fromEntries(entries.filter((entry) => entry !== null));
+    },
 
     async applyIdentity(projectId) {
       const identity = identityFor(store.project(projectId));

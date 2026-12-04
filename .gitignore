@@ -4,3 +4,4 @@ target/
 gen/
 shots/
 *.log
+.megamemory/

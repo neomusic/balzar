@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import type { Project, RemoteRepository } from '../../shared/model';
+import { useEffect, useMemo, useState } from 'react';
+import { authorEntry, describeRepoIdentity, sourceOf } from '../../shared/identity';
+import type { Project, RemoteRepository, RepoIdentity } from '../../shared/model';
 import {
   Avatar,
   Badge,
@@ -20,10 +21,36 @@ import {
 } from '../components';
 import { useApp } from '../context';
 
+/**
+ * Shown when no Babele identity covers the project: Git may still have one for that folder, through
+ * `~/.gitconfig` or an includeIf rule. Undefined means not read yet, so nothing is claimed too early.
+ */
+function RepoIdentityBadge({ repo }: { repo: RepoIdentity | null | undefined }) {
+  if (repo === undefined) return null;
+  const author = authorEntry(repo);
+  const described = describeRepoIdentity(repo);
+  if (!author?.value || !described) return <Badge tone="warning">No identity</Badge>;
+  return (
+    <Badge icon="user" title={`${described}\nFrom ${sourceOf(author)}`}>
+      {author.value}
+    </Badge>
+  );
+}
+
 export function Repositories({ onOpen }: { onOpen(project: Project): void }) {
   const { api, snapshot, attempt } = useApp();
   const [cloning, setCloning] = useState(false);
   const [filter, setFilter] = useState('');
+  const [resolved, setResolved] = useState<Record<string, RepoIdentity> | null>(null);
+
+  // What each repository really commits as, which for a per-folder setup lives outside .git/config.
+  const projectIds = snapshot.projects.map((p) => p.id).join(' ');
+  useEffect(() => {
+    let live = true;
+    const keep = (all: Record<string, RepoIdentity>) => live && setResolved(all);
+    api.repoIdentities().then(keep, () => keep({}));
+    return () => void (live = false);
+  }, [api, projectIds]);
 
   const projects = useMemo(() => {
     const query = filter.trim().toLowerCase();
@@ -110,7 +137,7 @@ export function Repositories({ onOpen }: { onOpen(project: Project): void }) {
                       {identity.title}
                     </Badge>
                   ) : (
-                    <Badge tone="warning">No identity</Badge>
+                    <RepoIdentityBadge repo={resolved === null ? undefined : (resolved[project.id] ?? null)} />
                   )}
                   {identity && identity.ssh.kind !== 'default' && (
                     <Badge icon="key">{identity.ssh.kind === 'onepassword' ? '1Password' : 'Key file'}</Badge>

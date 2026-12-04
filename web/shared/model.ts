@@ -183,12 +183,28 @@ export interface OnePasswordStatus {
   error?: string;
 }
 
-export interface AppliedIdentity {
-  userName: string | null;
-  userEmail: string | null;
-  sshCommand: string | null;
-  signingKey: string | null;
-  gpgFormat: string | null;
+export type ConfigScope = 'system' | 'global' | 'local' | 'worktree' | 'command' | 'unknown';
+
+/** A resolved Git config value together with the file that defines it. */
+export interface ConfigValue {
+  /** Null for a key written with no value at all, which Git reads as a true boolean. */
+  value: string | null;
+  scope: ConfigScope;
+  /** Config file holding the winning definition, e.g. `.git/config` or an includeIf'd file. */
+  origin: string;
+}
+
+/**
+ * The identity a repository really uses: what Babele wrote into `.git/config` plus everything
+ * inherited from the user's own setup (`~/.gitconfig` and the files its includeIf blocks pull in).
+ */
+export interface RepoIdentity {
+  userName: ConfigValue | null;
+  userEmail: ConfigValue | null;
+  sshCommand: ConfigValue | null;
+  signingKey: ConfigValue | null;
+  gpgFormat: ConfigValue | null;
+  commitSign: ConfigValue | null;
 }
 
 export interface Snapshot {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { checkMessage } from '../../shared/defaults';
-import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoStatus } from '../../shared/model';
+import { describeRepoIdentity, signsCommits } from '../../shared/identity';
+import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoIdentity, RepoStatus } from '../../shared/model';
 import { Badge, Button, Checkbox, Empty, inputClass } from '../components';
 import { confirmAction } from '../confirm';
 import { useApp } from '../context';
@@ -92,11 +93,13 @@ export function WorkingCopy({
   project,
   status,
   identity,
+  repoIdentity,
   onChanged,
 }: {
   project: Project;
   status: RepoStatus;
   identity?: Identity;
+  repoIdentity?: RepoIdentity | null;
   onChanged(): void;
 }) {
   const { api, snapshot, attempt, busy } = useApp();
@@ -108,6 +111,14 @@ export function WorkingCopy({
 
   const staged = useMemo(() => status.changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked'), [status]);
   const unstaged = useMemo(() => status.changes.filter((c) => c.worktree !== 'unmodified'), [status]);
+
+  // Without a Babele identity the commit is still authored by whatever Git resolves for this folder.
+  const resolved = describeRepoIdentity(repoIdentity ?? null);
+  const author = identity
+    ? `${identity.userName} <${identity.userEmail}>${identity.signing !== 'none' ? ' · signed' : ''}`
+    : resolved
+      ? `${resolved}${signsCommits(repoIdentity ?? null) ? ' · signed' : ''}`
+      : 'No Git identity for this folder';
 
   useEffect(() => {
     if (!selection) return setDiff('');
@@ -245,11 +256,7 @@ export function WorkingCopy({
         <div className="shrink-0 border-t border-line bg-raised p-3">
           <div className="mb-2 flex items-center gap-2 text-xs text-muted">
             <Icon name="user" size={14} />
-            <span className="truncate">
-              {identity
-                ? `${identity.userName} <${identity.userEmail}>${identity.signing !== 'none' ? ' · signed' : ''}`
-                : 'Global Git identity'}
-            </span>
+            <span className="truncate">{author}</span>
           </div>
           <textarea
             className={`${inputClass} min-h-[70px] resize-y`}

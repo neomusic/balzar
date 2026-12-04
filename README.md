@@ -24,6 +24,7 @@ GitLab Self-Managed, Bitbucket Data Center, Azure DevOps Server, Gitea/Forgejo).
 
 ```sh
 bun install
+bun run dev        # watching UI build on :1420 + tauri dev
 bun run build      # typecheck, bundle the UI, cargo build --release
 bun run package    # installers for the current OS (msi/nsis, dmg/app, deb/rpm/AppImage)
 bun run test
@@ -40,3 +41,8 @@ Applying an identity writes `user.name`, `user.email`, `core.sshCommand` and the
 into the repository's `.git/config`, so terminals and IDEs pick it up too. With 1Password the chosen
 public key is pinned through `IdentitiesOnly` while the private key never leaves the 1Password agent;
 enable **Settings → Developer → Use the SSH agent** in 1Password first.
+
+If you already sort identities by folder with `includeIf "gitdir:…"`, Babele stays out of the way: it
+reads the identity Git resolves for each repository, shows it with the file it comes from, and only
+writes into `.git/config` when you ask — with a confirmation when that would override an inherited
+setting.

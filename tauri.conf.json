@@ -5,6 +5,8 @@
   "identifier": "dev.babele.app",
   "build": {
     "frontendDist": "dist",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeDevCommand": "bun run dev:web",
     "beforeBuildCommand": "bun run bundle"
   },
   "app": {
