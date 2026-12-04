@@ -1,6 +1,6 @@
 {
-  "name": "babele",
-  "productName": "Babele",
+  "name": "balzar",
+  "productName": "Balzar",
   "version": "0.1.0",
   "description": "Cross-platform Git client with per-project identities and enterprise providers",
   "private": true,

@@ -44,5 +44,5 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((error: unknown) => {
-  document.body.textContent = `Babele failed to start: ${error instanceof Error ? error.message : String(error)}`;
+  document.body.textContent = `Balzar failed to start: ${error instanceof Error ? error.message : String(error)}`;
 });

@@ -14,7 +14,7 @@ import type {
 } from './model';
 
 /** Everything the UI may ask of the core; the UI never runs git or touches storage directly. */
-export interface BabeleApi {
+export interface BalzarApi {
   snapshot(): Snapshot;
 
   addProject(path?: string): Promise<Project | null>;

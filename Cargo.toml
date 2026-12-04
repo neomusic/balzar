@@ -1,17 +1,17 @@
 [package]
-name = "babele"
+name = "balzar"
 version = "0.1.0"
 description = "Cross-platform Git client with per-project identities and enterprise providers"
 edition = "2021"
 rust-version = "1.80"
-default-run = "babele"
+default-run = "balzar"
 
 [lib]
-name = "babele_lib"
+name = "balzar_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "babele"
+name = "balzar"
 path = "src/main.rs"
 
 [build-dependencies]

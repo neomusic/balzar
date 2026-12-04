@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { BabeleApi } from '../shared/api';
+import type { BalzarApi } from '../shared/api';
 import type { Snapshot } from '../shared/model';
 
 export interface Toast {
@@ -9,7 +9,7 @@ export interface Toast {
 }
 
 interface AppState {
-  api: BabeleApi;
+  api: BalzarApi;
   snapshot: Snapshot;
   refresh(): void;
   notify(kind: Toast['kind'], text: string): void;
@@ -21,7 +21,7 @@ interface AppState {
 
 const Ctx = createContext<AppState | null>(null);
 
-export function AppProvider({ api, children }: { api: BabeleApi; children: ReactNode }) {
+export function AppProvider({ api, children }: { api: BalzarApi; children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(() => api.snapshot());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pending, setPending] = useState(0);

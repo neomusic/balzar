@@ -121,7 +121,7 @@ function RemoteDialog({ project, remote, onClose, onSaved }: { project: Project;
         <Callout icon="link">
           <span>
             An <span className="font-mono">insteadOf</span> rule in your Git config rewrites this to{' '}
-            <span className="font-mono text-fg">{rewritten}</span> when connecting. Babele saves what you type, not the rewritten form.
+            <span className="font-mono text-fg">{rewritten}</span> when connecting. Balzar saves what you type, not the rewritten form.
           </span>
         </Callout>
       )}
@@ -218,7 +218,7 @@ export function ProjectSettings({ project, remotes, onChanged }: { project: Proj
               </Callout>
             ) : resolved ? (
               <Callout tone="ok" icon="check">
-                Git already commits here as {resolved}, from {sourceOf(author)}. Babele leaves that configuration alone.
+                Git already commits here as {resolved}, from {sourceOf(author)}. Balzar leaves that configuration alone.
               </Callout>
             ) : (
               <Callout tone="warn" icon="shield">

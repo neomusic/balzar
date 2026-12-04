@@ -6,8 +6,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tokio::io::AsyncWriteExt;
 
-const KEYRING_SERVICE: &str = "dev.babele.app";
-const STATE_FILE: &str = "babele.json";
+const KEYRING_SERVICE: &str = "dev.balzar.app";
+const STATE_FILE: &str = "balzar.json";
 const SCREENSHOT_DEADLINE: Duration = Duration::from_secs(90);
 
 struct LaunchOptions {
@@ -49,9 +49,9 @@ struct HttpResult {
     body: String,
 }
 
-/// `BABELE_DATA_DIR` allows a portable install or an isolated profile.
+/// `BALZAR_DATA_DIR` allows a portable install or an isolated profile.
 fn app_data_dir(app: &AppHandle) -> CommandResult<PathBuf> {
-    let dir = match std::env::var_os("BABELE_DATA_DIR") {
+    let dir = match std::env::var_os("BALZAR_DATA_DIR") {
         Some(custom) => PathBuf::from(custom),
         None => app.path().app_data_dir().map_err(err)?,
     };
@@ -255,7 +255,7 @@ fn absolute(path: String) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from(path))
 }
 
-/// `babele [repository] [--screenshot <file.png>]`
+/// `balzar [repository] [--screenshot <file.png>]`
 fn parse_launch_options() -> LaunchOptions {
     let mut args = std::env::args().skip(1);
     let mut options = LaunchOptions {
@@ -274,7 +274,7 @@ fn parse_launch_options() -> LaunchOptions {
 
 fn create_main_window(app: &tauri::App, screenshot: bool) -> tauri::Result<()> {
     let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Babele")
+        .title("Balzar")
         .inner_size(1320.0, 840.0)
         .min_inner_size(960.0, 600.0);
     if screenshot {
@@ -324,5 +324,5 @@ pub fn run() {
             save_screenshot
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Babele");
+        .expect("error while running Balzar");
 }

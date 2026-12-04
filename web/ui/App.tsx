@@ -105,7 +105,7 @@ export function App({ openOnStart }: { openOnStart?: string }) {
           <span>{snapshot.accounts.length} accounts</span>
           <span>{snapshot.identities.length} identities</span>
           <span className="flex-1" />
-          <span>Babele · {snapshot.os}</span>
+          <span>Balzar · {snapshot.os}</span>
         </footer>
       </div>
 

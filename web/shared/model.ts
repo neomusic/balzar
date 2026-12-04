@@ -209,7 +209,7 @@ export interface ConfigValue {
 }
 
 /**
- * The identity a repository really uses: what Babele wrote into `.git/config` plus everything
+ * The identity a repository really uses: what Balzar wrote into `.git/config` plus everything
  * inherited from the user's own setup (`~/.gitconfig` and the files its includeIf blocks pull in).
  */
 export interface RepoIdentity {

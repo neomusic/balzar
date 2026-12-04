@@ -212,7 +212,7 @@ function AccountDialog({ draft: initial, onClose }: { draft: AccountDraft; onClo
         <Field label={info.usernameRequired ? 'Username' : 'Username (optional)'}>
           <input className={inputClass} value={draft.username} onChange={(e) => set('username', e.target.value)} />
         </Field>
-        <Field label="Name in Babele">
+        <Field label="Name in Balzar">
           <input className={inputClass} placeholder={info.label} value={draft.label} onChange={(e) => set('label', e.target.value)} />
         </Field>
       </div>
