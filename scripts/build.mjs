@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
 const html = join(root, 'web/index.html');
+const logo = join(root, 'logo.svg');
 const dev = process.argv.includes('--watch');
 const production = !dev && process.env.NODE_ENV !== 'development';
 const host = '127.0.0.1';
@@ -29,6 +30,7 @@ const options = {
 
 /** Copies the shell into `dist`, wired to esbuild's reload stream while watching. */
 async function writeHtml() {
+  await copyFile(logo, join(out, 'logo.svg'));
   if (!dev) {
     await copyFile(html, join(out, 'index.html'));
     return;

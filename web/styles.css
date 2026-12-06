@@ -3,20 +3,20 @@
 @source './';
 
 @theme {
-  --color-canvas: #0e1016;
-  --color-raised: #141720;
-  --color-sunken: #0b0d12;
-  --color-panel: #181c26;
-  --color-panel-hover: #1f2430;
-  --color-line: #262c3a;
-  --color-line-strong: #343b4d;
-  --color-fg: #e7e9f0;
-  --color-muted: #8e96ab;
-  --color-faint: #5e667a;
-  --color-accent: #7c6cf6;
-  --color-accent-strong: #6157e8;
-  --color-accent-soft: rgb(124 108 246 / 0.16);
-  --color-accent-2: #38bdf8;
+  --color-canvas: #06110c;
+  --color-raised: #0c1912;
+  --color-sunken: #040d09;
+  --color-panel: #171717;
+  --color-panel-hover: #202020;
+  --color-line: #2b2b2b;
+  --color-line-strong: #3a3a3a;
+  --color-fg: #f1f0ec;
+  --color-muted: #9a9a95;
+  --color-faint: #686864;
+  --color-accent: #bd6671;
+  --color-accent-strong: #a7515c;
+  --color-accent-soft: rgb(189 102 113 / 0.16);
+  --color-accent-2: #3c728c;
   --color-success: #3fb97f;
   --color-warning: #e3a33b;
   --color-danger: #ef5d6c;
