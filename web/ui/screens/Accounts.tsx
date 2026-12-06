@@ -127,7 +127,7 @@ function ProviderTile({ kind, active, onSelect }: { kind: ProviderKind; active: 
       onClick={onSelect}
       className={cx(
         'flex cursor-pointer items-center gap-2.5 rounded-[9px] border bg-panel p-2.5 text-left',
-        active ? 'border-accent ring-3 ring-accent-soft' : 'border-line hover:border-[#3d4560]',
+        active ? 'border-accent ring-3 ring-accent-soft' : 'border-line hover:border-[#484848]',
       )}
     >
       <ProviderMark kind={kind} />

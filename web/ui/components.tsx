@@ -5,9 +5,9 @@ import { cx } from './cx';
 import { Icon, type IconName } from './icons';
 
 const BUTTON_VARIANTS = {
-  default: 'border-line-strong bg-panel hover:enabled:border-[#455069] hover:enabled:bg-panel-hover',
+  default: 'border-line-strong bg-panel hover:enabled:border-[#484848] hover:enabled:bg-panel-hover',
   primary:
-    'border-transparent bg-linear-to-br from-accent to-accent-strong font-medium text-white hover:enabled:from-[#8a7bff] hover:enabled:to-[#6a60f0]',
+    'border-transparent bg-linear-to-br from-accent to-accent-strong font-medium text-white hover:enabled:from-[#cd7681] hover:enabled:to-[#b7616c]',
   danger: 'border-line-strong bg-panel text-danger hover:enabled:bg-panel-hover',
   ghost: 'border-transparent bg-transparent text-muted hover:enabled:bg-panel hover:enabled:text-fg',
 } as const;
@@ -112,7 +112,7 @@ export function Segmented<T extends string>({
 
 const BADGE_TONES = {
   neutral: 'border-line bg-panel-hover text-muted',
-  accent: 'border-transparent bg-accent-soft text-[#b9b0ff]',
+  accent: 'border-transparent bg-accent-soft text-[#e8b7bd]',
   success: 'border-transparent bg-success/15 text-success',
   warning: 'border-transparent bg-warning/15 text-warning',
   danger: 'border-transparent bg-danger/15 text-danger',
@@ -152,7 +152,7 @@ export function Card({ className, onClick, children }: { className?: string; onC
       onClick={onClick}
       className={cx(
         'rounded-xl border border-line bg-panel p-4',
-        onClick && 'cursor-pointer transition-colors hover:border-[#3d4560]',
+        onClick && 'cursor-pointer transition-colors hover:border-[#484848]',
         className,
       )}
     >
@@ -298,7 +298,7 @@ export function ProviderMark({ kind }: { kind: ProviderKind }) {
   );
 }
 
-const AVATAR_COLORS = ['#7c6cf6', '#38bdf8', '#3fb97f', '#e3a33b', '#ef5d6c', '#a78bfa', '#14b8a6'];
+const AVATAR_COLORS = ['#bd6671', '#3c728c', '#3fb97f', '#e3a33b', '#ef5d6c', '#a78bfa', '#14b8a6'];
 
 export function Avatar({ name }: { name: string }) {
   const hash = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);

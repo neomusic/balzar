@@ -64,7 +64,7 @@ export function History({ project, refName, version }: { project: Project; refNa
                 selected?.hash === c.hash ? 'bg-accent-soft' : 'hover:bg-panel',
               )}
             >
-              <div className="relative flex justify-center before:absolute before:-inset-y-2.5 before:w-0.5 before:bg-[#33405e]">
+              <div className="relative flex justify-center before:absolute before:-inset-y-2.5 before:w-0.5 before:bg-[#3f3f3f]">
                 <span
                   className={cx(
                     'relative mt-1 size-2.5 rounded-full ring-3 ring-canvas',

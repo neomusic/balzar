@@ -192,7 +192,7 @@ export function RepoView({ project, onBack }: { project: Project; onBack(): void
           title={identity ? 'Project identity' : 'Identity resolved by Git for this folder'}
           className={cx(
             'flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium',
-            identity ? 'bg-accent-soft text-[#b9b0ff]' : inheritedAuthor ? 'bg-panel-hover text-muted' : 'bg-warning/15 text-warning',
+            identity ? 'bg-accent-soft text-[#e8b7bd]' : inheritedAuthor ? 'bg-panel-hover text-muted' : 'bg-warning/15 text-warning',
           )}
         >
           <Icon name="user" size={12} />

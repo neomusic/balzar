@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- b11: sacred cat seated on the tower, inside a badge ring. Palette: ColorKit -->
+  <defs>
+    <clipPath id="app"><rect width="1024" height="1024" rx="190"/></clipPath>
+  </defs>
+  <g clip-path="url(#app)">
+    <rect width="1024" height="1024" fill="#050F0A"/>
+    <circle cx="512" cy="512" r="380" fill="#181818"/>
+    <circle cx="512" cy="512" r="380" fill="none" stroke="#BA6571" stroke-width="24"/>
+    <!-- Tower -->
+    <polygon points="462,930 562,930 536,360 512,330 488,360" fill="#F2F1EE" stroke="#050F0A" stroke-width="12" stroke-linejoin="round"/>
+    <!-- Cat sitting on top -->
+    <ellipse cx="512" cy="300" rx="58" ry="52" fill="#BA6571"/>
+    <circle cx="512" cy="230" r="42" fill="#BA6571"/>
+    <polygon points="476,216 480,166 506,200" fill="#BA6571"/>
+    <polygon points="548,216 544,166 518,200" fill="#BA6571"/>
+    <path d="M570,320 q70,-10 66,-70 q-4,-30 -26,-34" fill="none" stroke="#BA6571" stroke-width="16" stroke-linecap="round"/>
+    <!-- Eyes -->
+    <ellipse cx="496" cy="226" rx="7" ry="10" fill="#050F0A"/>
+    <ellipse cx="528" cy="226" rx="7" ry="10" fill="#050F0A"/>
+    <!-- Calypso base line -->
+    <rect x="410" y="930" width="204" height="30" rx="8" fill="#386E8A"/>
+  </g>
+</svg>

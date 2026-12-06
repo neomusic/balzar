@@ -50,24 +50,33 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }): Re
 }
 
 export function Logo({ size = 34 }: { size?: number }): ReactElement {
-  const tiers = [
-    [3, 26, 26, 4],
-    [6, 21, 20, 4],
-    [9, 16, 14, 4],
-    [12, 11, 8, 4],
-    [14, 6, 4, 4],
-  ] as const;
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-label="Balzar">
+    <svg width={size} height={size} viewBox="0 0 1024 1024" aria-label="Balzar">
       <defs>
-        <linearGradient id="balzar-tier" x1="0" x2="1">
-          <stop offset="0" stopColor="#7c6cf6" />
-          <stop offset="1" stopColor="#38bdf8" />
-        </linearGradient>
+        <clipPath id="balzar-logo-clip">
+          <rect width="1024" height="1024" rx="190" />
+        </clipPath>
       </defs>
-      {tiers.map(([x, y, w, h], i) => (
-        <rect key={i} x={x} y={y} width={w} height={h} rx={1} fill="url(#balzar-tier)" opacity={1 - i * 0.08} />
-      ))}
+      <g clipPath="url(#balzar-logo-clip)">
+        <rect width="1024" height="1024" fill="#050F0A" />
+        <circle cx="512" cy="512" r="380" fill="#181818" />
+        <circle cx="512" cy="512" r="380" fill="none" stroke="#BA6571" strokeWidth={24} />
+        <polygon
+          points="462,930 562,930 536,360 512,330 488,360"
+          fill="#F2F1EE"
+          stroke="#050F0A"
+          strokeWidth={12}
+          strokeLinejoin="round"
+        />
+        <ellipse cx="512" cy="300" rx="58" ry="52" fill="#BA6571" />
+        <circle cx="512" cy="230" r="42" fill="#BA6571" />
+        <polygon points="476,216 480,166 506,200" fill="#BA6571" />
+        <polygon points="548,216 544,166 518,200" fill="#BA6571" />
+        <path d="M570,320 q70,-10 66,-70 q-4,-30 -26,-34" fill="none" stroke="#BA6571" strokeWidth={16} strokeLinecap="round" />
+        <ellipse cx="496" cy="226" rx="7" ry="10" fill="#050F0A" />
+        <ellipse cx="528" cy="226" rx="7" ry="10" fill="#050F0A" />
+        <rect x="410" y="930" width="204" height="30" rx="8" fill="#386E8A" />
+      </g>
     </svg>
   );
 }
