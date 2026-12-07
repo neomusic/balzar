@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { checkMessage } from '../../shared/defaults';
 import { describeRepoIdentity, signsCommits } from '../../shared/identity';
 import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoIdentity, RepoStatus } from '../../shared/model';
-import { Badge, Button, Checkbox, Empty, inputClass } from '../components';
+import { Badge, Button, Checkbox, Empty, StatusDot, inputClass } from '../components';
 import { confirmAction } from '../confirm';
 import { useApp } from '../context';
 import { cx } from '../cx';
 import { Icon } from '../icons';
-import { Diff } from './Diff';
+import { FileDiff } from './Diff';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 
 const STATUS: Record<ChangeKind, { letter: string; className: string }> = {
@@ -67,9 +67,7 @@ function FileRow({
       className={cx('group flex h-7 cursor-pointer items-center gap-2 px-3', selected ? 'bg-accent-soft' : 'hover:bg-panel')}
       onClick={onSelect}
     >
-      <span className={cx('grid size-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-extrabold', STATUS[kind].className)}>
-        {STATUS[kind].letter}
-      </span>
+      <StatusDot letter={STATUS[kind].letter} className={STATUS[kind].className} />
       <span className="min-w-0 flex-1 truncate" title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}>
         {slash >= 0 && <span className="text-faint">{change.path.slice(0, slash + 1)}</span>}
         {change.path.slice(slash + 1)}
@@ -283,7 +281,7 @@ export function WorkingCopy({
           {selection && <Badge>{selection.staged ? 'staged' : 'unstaged'}</Badge>}
         </PaneHeader>
         <PaneScroll>
-          <Diff text={diff} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />
+          <FileDiff text={diff} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />
         </PaneScroll>
       </Pane>
     </Split>
