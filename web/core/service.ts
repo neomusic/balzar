@@ -4,7 +4,7 @@ import type { BalzarApi } from '../shared/api';
 import type { Account, Identity, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
-import { configSet, git, gitNetwork, isRepository, readHistory, readOverview, topLevel, type GitContext } from './git';
+import { branchesContaining, configSet, git, gitNetwork, isRepository, readHistory, readOverview, topLevel, type GitContext } from './git';
 import { applyIdentity, readRepoIdentity, sshEnvFor } from './identity';
 import type { Env } from './native';
 import { native } from './native';
@@ -206,6 +206,8 @@ export function createService(store: Store): BalzarApi {
     history: (projectId, ref, limit = 300) => readHistory(repoCtx(projectId), ref, limit),
 
     commitDiff: (projectId, hash) => git(repoCtx(projectId), ['show', '--format=', '--patch', '--find-renames', hash]),
+
+    branchesContaining: (projectId, hash) => branchesContaining(repoCtx(projectId), hash),
 
     async fileDiff(projectId, path, staged) {
       const ctx = repoCtx(projectId);

@@ -120,6 +120,7 @@ export interface RepoStatus {
 export interface Commit {
   hash: string;
   shortHash: string;
+  treeHash: string;
   parents: string[];
   authorName: string;
   authorEmail: string;

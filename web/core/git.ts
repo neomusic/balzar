@@ -97,11 +97,22 @@ export function parseLog(raw: string): Commit[] {
     .map((r) => r.replace(/^\n/, ''))
     .filter(Boolean)
     .map((record) => {
-      const [hash = '', shortHash = '', parents = '', authorName = '', authorEmail = '', date = '', subject = '', body = '', refs = ''] =
-        record.split(FIELD);
+      const [
+        hash = '',
+        shortHash = '',
+        treeHash = '',
+        parents = '',
+        authorName = '',
+        authorEmail = '',
+        date = '',
+        subject = '',
+        body = '',
+        refs = '',
+      ] = record.split(FIELD);
       return {
         hash,
         shortHash,
+        treeHash,
         parents: parents.split(' ').filter(Boolean),
         authorName,
         authorEmail,
@@ -221,11 +232,20 @@ export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
 }
 
 export async function readHistory(ctx: GitContext, ref: string | undefined, limit: number): Promise<Commit[]> {
-  const format = ['%H', '%h', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
+  const format = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
   const args = ['log', `--format=${format}`, `-n${limit}`, '--date-order'];
   args.push(ref ?? '--all');
   const raw = await git(ctx, args, { allowFailure: true });
   return parseLog(raw);
+}
+
+/** Every local and remote-tracking branch whose history reaches this commit, not just the ones pointing at it exactly. */
+export async function branchesContaining(ctx: GitContext, hash: string): Promise<string[]> {
+  const raw = await git(ctx, ['branch', '--all', '--contains', hash, '--format=%(refname:short)'], { allowFailure: true });
+  return raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && line !== 'origin/HEAD');
 }
 
 export async function isRepository(ctx: GitContext): Promise<boolean> {

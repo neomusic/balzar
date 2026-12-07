@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import { useState } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode, SelectHTMLAttributes } from 'react';
 import type { ProviderKind } from '../shared/model';
 import { providerInfo } from '../shared/providers';
 import { cx } from './cx';
@@ -321,6 +322,36 @@ export function Avatar({ name }: { name: string }) {
     >
       {initials || '?'}
     </span>
+  );
+}
+
+export function CopyButton({ value, className }: { value: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleClick(e: MouseEvent) {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      // Clipboard access denied or unavailable; nothing useful to recover into.
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      title="Copy"
+      className={cx(
+        'grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-md text-faint transition-colors hover:bg-panel-hover hover:text-fg',
+        copied && 'text-success',
+        className,
+      )}
+    >
+      <Icon name={copied ? 'check' : 'copy'} size={13} />
+    </button>
   );
 }
 
