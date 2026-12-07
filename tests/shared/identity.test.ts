@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { authorEntry, describeRepoIdentity, matchesIdentity, signsCommits, sourceOf } from './identity';
-import type { ConfigValue, Identity, RepoIdentity } from './model';
+import { authorEntry, describeRepoIdentity, matchesIdentity, signsCommits, sourceOf } from '../../web/shared/identity';
+import type { ConfigValue, Identity, RepoIdentity } from '../../web/shared/model';
 
 const value = (value: string | null, scope: ConfigValue['scope'] = 'global', origin = '~/.gitconfig'): ConfigValue => ({
   value,

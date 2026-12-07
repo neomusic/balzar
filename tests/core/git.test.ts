@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { applyStoredUrls, parseBranches, parseConfigEntries, parseLog, parseRemotes, parseStatus } from './git';
+import { applyStoredUrls, parseBranches, parseConfigEntries, parseLog, parseRemotes, parseStatus } from '../../web/core/git';
 
 describe('parseStatus', () => {
   test('reads branch headers and every entry kind', () => {
