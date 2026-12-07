@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { highlightLine, langForPath } from './highlight';
+import { highlightLine, langForPath } from '../../../../web/ui/repo/diff/highlight';
 
 describe('langForPath', () => {
   test('maps known extensions', () => {

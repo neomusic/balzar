@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { DiffLine } from './parseDiff';
-import { isPair, pairLines, wordDiff } from './wordDiff';
+import type { DiffLine } from '../../../../web/ui/repo/diff/parseDiff';
+import { isPair, pairLines, wordDiff } from '../../../../web/ui/repo/diff/wordDiff';
 
 describe('wordDiff', () => {
   test('marks only the changed token as changed', () => {

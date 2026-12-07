@@ -17,6 +17,5 @@
     "types": [],
     "noEmit": true
   },
-  "include": ["web/**/*.ts", "web/**/*.tsx"],
-  "exclude": ["web/**/*.test.ts"]
+  "include": ["web/**/*.ts", "web/**/*.tsx"]
 }

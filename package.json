@@ -9,7 +9,7 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test web",
+    "test": "bun test tests",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "bundle": "bun scripts/build.mjs && tailwindcss -i web/styles.css -o dist/styles.css --minify",

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { hostOf, normalizeBaseUrl, sshHostsFor } from './providers';
+import { hostOf, normalizeBaseUrl, sshHostsFor } from '../../web/shared/providers';
 
 test('hostOf understands https and scp-like urls', () => {
   expect(hostOf('https://gitlab.example.com/group/app.git')).toBe('gitlab.example.com');

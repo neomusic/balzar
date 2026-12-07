@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseDiff } from './parseDiff';
+import { parseDiff } from '../../../../web/ui/repo/diff/parseDiff';
 
 describe('parseDiff', () => {
   test('parses a modified file with context, additions and deletions', () => {

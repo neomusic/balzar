@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { EDITOR_DEFAULTS, GIT_DEFAULTS, checkMessage } from '../shared/defaults';
-import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
+import { EDITOR_DEFAULTS, GIT_DEFAULTS, checkMessage } from '../../web/shared/defaults';
+import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from '../../web/core/commands';
 
 test('defaults match the reference client: plain fetch, merge pull, branch-only push', () => {
   expect(fetchArgs(GIT_DEFAULTS)).toEqual(['fetch', '--progress']);
