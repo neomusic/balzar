@@ -205,7 +205,7 @@ export function createService(store: Store): BalzarApi {
 
     history: (projectId, ref, limit = 300) => readHistory(repoCtx(projectId), ref, limit),
 
-    commitDiff: (projectId, hash) => git(repoCtx(projectId), ['show', '--format=', '--patch', '--stat', '--find-renames', hash]),
+    commitDiff: (projectId, hash) => git(repoCtx(projectId), ['show', '--format=', '--patch', '--find-renames', hash]),
 
     async fileDiff(projectId, path, staged) {
       const ctx = repoCtx(projectId);

@@ -146,6 +146,12 @@ export function Badge({
   );
 }
 
+export function StatusDot({ letter, className }: { letter: string; className: string }) {
+  return (
+    <span className={cx('grid size-[18px] shrink-0 place-items-center rounded-[5px] text-[10px] font-extrabold', className)}>{letter}</span>
+  );
+}
+
 export function Card({ className, onClick, children }: { className?: string; onClick?(): void; children: ReactNode }) {
   return (
     <div

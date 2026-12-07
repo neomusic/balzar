@@ -3,7 +3,7 @@ import type { Commit, Project } from '../../shared/model';
 import { Avatar, Badge, Empty, relativeTime } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
-import { Diff } from './Diff';
+import { CommitDiff } from './Diff';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 
 function RefBadge({ name }: { name: string }) {
@@ -105,7 +105,7 @@ export function History({ project, refName, version }: { project: Project; refNa
           </div>
         )}
         <PaneScroll>
-          <Diff text={diff} empty="No changes in this commit" />
+          <CommitDiff text={diff} empty="No changes in this commit" />
         </PaneScroll>
       </Pane>
     </Split>
