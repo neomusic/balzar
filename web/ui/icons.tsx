@@ -27,6 +27,8 @@ const PATHS = {
   chevron: 'M9 6l6 6-6 6',
   server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
   stash: 'M4 8h16v4H4zM6 12v8h12v-8M9 3h6l1 5H8z',
+  copy: 'M9 9h10v10H9zM6 15H4V5a1 1 0 0 1 1-1h10v2',
+  layers: 'M12 3 20 8 12 13 4 8 12 3ZM4 13l8 5 8-5M4 17l8 5 8-5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

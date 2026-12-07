@@ -39,6 +39,8 @@ export interface BalzarApi {
   overview(projectId: string): Promise<RepoOverview>;
   history(projectId: string, ref?: string, limit?: number): Promise<Commit[]>;
   commitDiff(projectId: string, hash: string): Promise<string>;
+  /** Every local and remote-tracking branch whose history includes this commit, not just the ones pointing at it exactly. */
+  branchesContaining(projectId: string, hash: string): Promise<string[]>;
   fileDiff(projectId: string, path: string, staged: boolean): Promise<string>;
   stage(projectId: string, paths: string[]): Promise<void>;
   unstage(projectId: string, paths: string[]): Promise<void>;

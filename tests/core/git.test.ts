@@ -38,6 +38,7 @@ test('parseLog splits records and refs', () => {
   const record = [
     'abc123',
     'abc',
+    'tree456',
     'p1 p2',
     'Ada',
     'ada@example.com',
@@ -47,7 +48,13 @@ test('parseLog splits records and refs', () => {
     'HEAD -> main, tag: v1',
   ].join('\x1f');
   const [commit] = parseLog(`${record}\x1e\n`);
-  expect(commit).toMatchObject({ hash: 'abc123', parents: ['p1', 'p2'], body: 'Body line', refs: ['HEAD -> main', 'tag: v1'] });
+  expect(commit).toMatchObject({
+    hash: 'abc123',
+    treeHash: 'tree456',
+    parents: ['p1', 'p2'],
+    body: 'Body line',
+    refs: ['HEAD -> main', 'tag: v1'],
+  });
 });
 
 test('parseBranches reads tracking info and skips remote HEAD', () => {

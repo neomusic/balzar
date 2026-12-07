@@ -1,15 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Commit, Project } from '../../shared/model';
 import { Avatar, Badge, Empty, relativeTime } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
 import { CommitDiff } from './Diff';
+import { CommitInspector } from './CommitInspector';
+import { CommitGraph } from './graph/CommitGraph';
+import { layoutGraph } from './graph/layout';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 
 function RefBadge({ name }: { name: string }) {
   const label = name.replace(/^HEAD -> /, '').replace(/^tag: /, '');
   return <Badge tone={name.startsWith('tag: ') ? 'warning' : name.startsWith('HEAD') ? 'head' : 'accent'}>{label}</Badge>;
 }
+
+// Colors assigned to graph lanes in discovery order, not tied to any particular
+// branch name — a lane can outlive the branch ref that created it (rebases,
+// deletions), so the graph stays an honest "separate line of history" device
+// rather than a label it can't always back up.
+const GRAPH_PALETTE = ['var(--color-accent-2)', 'var(--color-warning)', 'var(--color-success)', 'var(--color-accent)', '#a78bfa', '#14b8a6'];
+const ROW_H = 56;
 
 export function History({ project, refName, version }: { project: Project; refName?: string; version: number }) {
   const { api, notify } = useApp();
@@ -45,6 +55,15 @@ export function History({ project, refName, version }: { project: Project; refNa
     };
   }, [api, project.id, selected]);
 
+  const list = commits ?? [];
+  const layout = useMemo(
+    () => layoutGraph(list.map((c) => ({ id: c.hash, parentIds: c.parents })), GRAPH_PALETTE),
+    [list],
+  );
+  const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
+  const selectedIndex = selected ? list.findIndex((c) => c.hash === selected.hash) : -1;
+  const selectedRow = selectedIndex >= 0 ? layout.rows[selectedIndex] : undefined;
+
   if (commits === null) return <Empty icon="history" title="Loading history…" />;
   if (commits.length === 0) return <Empty icon="history" title="No commits yet" />;
 
@@ -55,54 +74,58 @@ export function History({ project, refName, version }: { project: Project; refNa
           {refName ?? 'All branches'} <Badge>{commits.length}</Badge>
         </PaneHeader>
         <PaneScroll>
-          {commits.map((c) => (
-            <div
-              key={c.hash}
-              onClick={() => setSelected(c)}
-              className={cx(
-                'grid cursor-pointer grid-cols-[20px_1fr_auto] gap-2.5 border-b border-line/60 px-3.5 py-[9px]',
-                selected?.hash === c.hash ? 'bg-accent-soft' : 'hover:bg-panel',
-              )}
-            >
-              <div className="relative flex justify-center before:absolute before:-inset-y-2.5 before:w-0.5 before:bg-[#3f3f3f]">
-                <span
-                  className={cx(
-                    'relative mt-1 size-2.5 rounded-full ring-3 ring-canvas',
-                    c.parents.length > 1 ? 'bg-accent-2' : 'bg-accent',
-                  )}
-                />
+          <div className="relative">
+            {selectedIndex >= 0 && (
+              <div
+                className="pointer-events-none absolute inset-x-0 bg-accent-soft"
+                style={{ top: selectedIndex * ROW_H, height: ROW_H }}
+              />
+            )}
+            <div className="flex">
+              <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} />
+              <div className="min-w-0 flex-1">
+                {list.map((c) => (
+                  <div
+                    key={c.hash}
+                    onClick={() => setSelected(c)}
+                    style={{ height: ROW_H }}
+                    className={cx(
+                      'flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',
+                      selected?.hash !== c.hash && 'hover:bg-panel',
+                    )}
+                  >
+                    <Avatar name={c.authorName} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        {c.refs.map((r) => (
+                          <RefBadge key={r} name={r} />
+                        ))}
+                        <span className="truncate">{c.subject}</span>
+                      </div>
+                      <div className="truncate text-faint">
+                        {c.authorName} · {relativeTime(c.date)}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs text-faint">{c.shortHash}</span>
+                  </div>
+                ))}
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  {c.refs.map((r) => (
-                    <RefBadge key={r} name={r} />
-                  ))}
-                  <span className="truncate">{c.subject}</span>
-                </div>
-                <div className="truncate text-faint">
-                  {c.authorName} · {relativeTime(c.date)}
-                </div>
-              </div>
-              <span className="font-mono text-xs text-faint">{c.shortHash}</span>
             </div>
-          ))}
+          </div>
         </PaneScroll>
       </Pane>
       <Pane>
-        {selected && (
-          <div className="border-b border-line px-4 py-3.5 select-text">
-            <div className="flex items-start gap-2">
-              <Avatar name={selected.authorName} />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold">{selected.subject}</div>
-                <div className="text-muted">
-                  {selected.authorName} &lt;{selected.authorEmail}&gt; · {new Date(selected.date).toLocaleString()}
-                </div>
-              </div>
-              <span className="font-mono text-xs text-muted">{selected.shortHash}</span>
-            </div>
-            {selected.body && <pre className="mt-2.5 mb-0 font-mono text-xs whitespace-pre-wrap text-muted">{selected.body}</pre>}
-          </div>
+        {selected && selectedRow && (
+          <CommitInspector
+            projectId={project.id}
+            commit={selected}
+            graphRow={selectedRow}
+            commitsByHash={commitsByHash}
+            onJump={(hash) => {
+              const target = commitsByHash.get(hash);
+              if (target) setSelected(target);
+            }}
+          />
         )}
         <PaneScroll>
           <CommitDiff text={diff} empty="No changes in this commit" />
