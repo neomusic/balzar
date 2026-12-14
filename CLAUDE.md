@@ -1,5 +1,19 @@
 # balzar
 
+## Coding standards
+
+This is a public open-source repository; code quality matters and nothing
+should read as AI-generated boilerplate.
+
+- English only — identifiers, comments, commit messages, UI strings.
+- Functions are arrow functions (`const f = (...) => {}` / `export const f = (...): T => {}`),
+  never `function f() {}` declarations. Applies to React components and plain
+  object methods too. Classes stay classes.
+- Comments are rare. Only write one when it carries information the code
+  itself can't: a non-obvious constraint, an invariant, a workaround. Never
+  restate what the next line already says.
+- Export only what another module actually imports. No speculative exports.
+
 ## Memoria di progetto (megamemory)
 
 Server MCP `megamemory` (stdio, scope utente). Grafo in `.megamemory/knowledge.db`,

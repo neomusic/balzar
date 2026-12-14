@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { checkMessage } from '../../shared/defaults';
 import { describeRepoIdentity, signsCommits } from '../../shared/identity';
 import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoIdentity, RepoStatus } from '../../shared/model';
+import { useContextMenu } from '../actions/useContextMenu';
 import { Badge, Button, Checkbox, Empty, StatusDot, inputClass } from '../components';
 import { confirmAction } from '../confirm';
 import { useApp } from '../context';
@@ -54,18 +55,23 @@ function FileRow({
   selected,
   action,
   onSelect,
+  onContextMenu,
 }: {
   change: FileChange;
   kind: ChangeKind;
   selected: boolean;
   action: { icon: 'plus' | 'back'; title: string; run(): void };
   onSelect(): void;
+  onContextMenu: (event: React.MouseEvent | React.KeyboardEvent) => void;
 }) {
   const slash = change.path.lastIndexOf('/');
   return (
     <div
+      tabIndex={0}
       className={cx('group flex h-7 cursor-pointer items-center gap-2 px-3', selected ? 'bg-accent-soft' : 'hover:bg-panel')}
       onClick={onSelect}
+      onContextMenu={onContextMenu}
+      onKeyDown={onContextMenu}
     >
       <StatusDot letter={STATUS[kind].letter} className={STATUS[kind].className} />
       <span className="min-w-0 flex-1 truncate" title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}>
@@ -101,6 +107,7 @@ export function WorkingCopy({
   onChanged(): void;
 }) {
   const { api, snapshot, attempt, busy } = useApp();
+  const openMenu = useContextMenu();
   const { git, editor } = snapshot.settings;
   const [selection, setSelection] = useState<Selection | null>(null);
   const [diff, setDiff] = useState('');
@@ -218,6 +225,7 @@ export function WorkingCopy({
               selected={selection?.path === c.path && !selection.staged}
               action={{ icon: 'plus', title: 'Stage', run: () => run(() => api.stage(project.id, [c.path])) }}
               onSelect={() => setSelection({ path: c.path, staged: false })}
+              onContextMenu={openMenu({ kind: 'wc-file', change: c, staged: false })}
             />
           ))}
         </PaneScroll>
@@ -248,6 +256,7 @@ export function WorkingCopy({
               selected={selection?.path === c.path && selection.staged}
               action={{ icon: 'back', title: 'Unstage', run: () => run(() => api.unstage(project.id, [c.path])) }}
               onSelect={() => setSelection({ path: c.path, staged: true })}
+              onContextMenu={openMenu({ kind: 'wc-file', change: c, staged: true })}
             />
           ))}
         </PaneScroll>

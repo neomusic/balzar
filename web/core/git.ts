@@ -1,18 +1,22 @@
-import type { Branch, ChangeKind, Commit, ConfigScope, FileChange, Remote, RepoOverview, RepoStatus, Stash } from '../shared/model';
-import type { Env } from './native';
+import type {
+  Branch,
+  ChangeKind,
+  Commit,
+  ConfigScope,
+  ConflictKind,
+  FileChange,
+  Remote,
+  RepoOverview,
+  RepoStatus,
+  Stash,
+} from '../shared/model';
+import { classifyGitError } from './errors';
+import { native, type Env } from './native';
 import { run, type RunResult } from './process';
+import { parseOperation } from './repoState';
 
 const FIELD = '\x1f';
 const RECORD = '\x1e';
-
-export class GitError extends Error {
-  constructor(
-    readonly args: readonly string[],
-    readonly result: RunResult,
-  ) {
-    super((result.stderr || result.stdout).trim() || `git ${args[0]} failed with code ${result.code}`);
-  }
-}
 
 export interface GitContext {
   gitPath: string;
@@ -20,26 +24,50 @@ export interface GitContext {
   env?: Env;
 }
 
-export async function git(
-  ctx: GitContext,
-  args: readonly string[],
-  options: { input?: string; allowFailure?: boolean } = {},
-): Promise<string> {
-  const result = await run(ctx.gitPath, ['-c', 'core.quotepath=off', '-c', 'color.ui=never', ...args], {
-    cwd: ctx.cwd,
-    env: { GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', ...ctx.env },
-    input: options.input,
-  });
-  if (result.code !== 0 && !options.allowFailure) throw new GitError(args, result);
-  return result.stdout;
+export interface GitOptions {
+  input?: string;
+  allowFailure?: boolean;
+  timeoutMs?: number;
 }
 
+/**
+ * No git process Balzar spawns may wait on a terminal. Without GIT_EDITOR, `git revert` or
+ * `git rebase --continue` would start `vi` with no TTY and hang forever (local commands have no timeout).
+ * `true` runs through Git's own sh on every platform, Git for Windows included.
+ */
+const NON_INTERACTIVE: Env = {
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_EDITOR: 'true',
+  GIT_SEQUENCE_EDITOR: 'true',
+  GIT_MERGE_AUTOEDIT: 'no',
+  LC_ALL: 'C',
+};
+
+export const git = async (ctx: GitContext, args: readonly string[], options: GitOptions = {}): Promise<string> => {
+  const result = await gitRaw(ctx, args, options);
+  if (result.code !== 0 && !options.allowFailure) throw classifyGitError(args, result);
+  return result.stdout;
+};
+
+/** Never throws on a non-zero exit: stateful operations (merge, rebase, cherry-pick) inspect the repo instead. */
+export const gitRaw = (ctx: GitContext, args: readonly string[], options: GitOptions = {}): Promise<RunResult> =>
+  run(ctx.gitPath, ['-c', 'core.quotepath=off', '-c', 'color.ui=never', ...args], {
+    cwd: ctx.cwd,
+    env: { ...NON_INTERACTIVE, ...ctx.env },
+    input: options.input,
+    timeoutMs: options.timeoutMs,
+  });
+
+/** `gitRaw`'s network counterpart: same non-interactive env, but a 10-minute timeout and no `-c` flags, so `pull` can stop on a conflict too. */
+export const gitNetworkRaw = (ctx: GitContext, args: readonly string[]): Promise<RunResult> =>
+  run(ctx.gitPath, args, { cwd: ctx.cwd, env: { ...NON_INTERACTIVE, ...ctx.env }, timeoutMs: 10 * 60_000 });
+
 /** Network commands report progress on stderr; surface both streams to the user. */
-export async function gitNetwork(ctx: GitContext, args: readonly string[]): Promise<string> {
-  const result = await run(ctx.gitPath, args, { cwd: ctx.cwd, env: { GIT_TERMINAL_PROMPT: '0', ...ctx.env }, timeoutMs: 10 * 60_000 });
-  if (result.code !== 0) throw new GitError(args, result);
+export const gitNetwork = async (ctx: GitContext, args: readonly string[]): Promise<string> => {
+  const result = await gitNetworkRaw(ctx, args);
+  if (result.code !== 0) throw classifyGitError(args, result);
   return `${result.stdout}${result.stderr}`.trim();
-}
+};
 
 const CHANGE_CODES: Record<string, ChangeKind> = {
   '.': 'unmodified',
@@ -52,8 +80,18 @@ const CHANGE_CODES: Record<string, ChangeKind> = {
   U: 'conflicted',
 };
 
-export function parseStatus(raw: string): RepoStatus {
-  const status: RepoStatus = { branch: null, upstream: null, ahead: 0, behind: 0, detached: false, changes: [] };
+const CONFLICT_CODES: Record<string, ConflictKind> = {
+  UU: 'both-modified',
+  AA: 'both-added',
+  DD: 'both-deleted',
+  AU: 'added-by-us',
+  UA: 'added-by-them',
+  DU: 'deleted-by-us',
+  UD: 'deleted-by-them',
+};
+
+export const parseStatus = (raw: string): RepoStatus => {
+  const status: RepoStatus = { branch: null, upstream: null, ahead: 0, behind: 0, detached: false, changes: [], head: null };
   const entries = raw.split('\0');
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i]!;
@@ -68,7 +106,7 @@ export function parseStatus(raw: string): RepoStatus {
       else if (key === 'branch.ab') {
         const match = /\+(\d+) -(\d+)/.exec(value);
         if (match) [status.ahead, status.behind] = [Number(match[1]), Number(match[2])];
-      }
+      } else if (key === 'branch.oid') status.head = value === '(initial)' ? null : value;
       continue;
     }
     const kind = entry[0];
@@ -84,15 +122,16 @@ export function parseStatus(raw: string): RepoStatus {
         index: kind === 'u' ? 'conflicted' : (CHANGE_CODES[xy[0]!] ?? 'modified'),
         worktree: kind === 'u' ? 'conflicted' : (CHANGE_CODES[xy[1]!] ?? 'modified'),
       };
+      if (kind === 'u') change.conflict = CONFLICT_CODES[xy] ?? 'both-modified';
       if (kind === '2') change.origPath = entries[++i];
       status.changes.push(change);
     }
   }
   return status;
-}
+};
 
-export function parseLog(raw: string): Commit[] {
-  return raw
+export const parseLog = (raw: string): Commit[] =>
+  raw
     .split(RECORD)
     .map((r) => r.replace(/^\n/, ''))
     .filter(Boolean)
@@ -125,17 +164,14 @@ export function parseLog(raw: string): Commit[] {
           .filter(Boolean),
       };
     });
-}
 
-function parseTrack(track: string): { ahead: number; behind: number } {
-  return {
-    ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0),
-    behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
-  };
-}
+const parseTrack = (track: string): { ahead: number; behind: number } => ({
+  ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0),
+  behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
+});
 
-export function parseBranches(raw: string): Branch[] {
-  return raw
+export const parseBranches = (raw: string): Branch[] =>
+  raw
     .split('\n')
     .filter(Boolean)
     .map((line) => {
@@ -150,7 +186,6 @@ export function parseBranches(raw: string): Branch[] {
       };
     })
     .filter((b) => !(b.remote && b.name.endsWith('/HEAD')));
-}
 
 /** URLs as `git remote -v` prints them, which is after `insteadOf` rewriting. */
 export interface RemoteUrls {
@@ -159,7 +194,7 @@ export interface RemoteUrls {
   pushUrl: string;
 }
 
-export function parseRemotes(raw: string): RemoteUrls[] {
+export const parseRemotes = (raw: string): RemoteUrls[] => {
   const remotes = new Map<string, RemoteUrls>();
   for (const line of raw.split('\n')) {
     const match = /^(\S+)\s+(\S+)\s+\((fetch|push)\)$/.exec(line.trim());
@@ -171,7 +206,7 @@ export function parseRemotes(raw: string): RemoteUrls[] {
     remotes.set(name, remote);
   }
   return [...remotes.values()];
-}
+};
 
 export const REMOTE_URL_PATTERN = '^remote\\..+\\.(url|pushurl)$';
 
@@ -180,7 +215,7 @@ export const REMOTE_URL_PATTERN = '^remote\\..+\\.(url|pushurl)$';
  * `url.<base>.insteadOf` rule rewrites the address, and editing the rewritten form would bake the
  * alias into `.git/config`.
  */
-export function applyStoredUrls(remotes: RemoteUrls[], entries: ConfigEntry[]): Remote[] {
+export const applyStoredUrls = (remotes: RemoteUrls[], entries: ConfigEntry[]): Remote[] => {
   const stored = new Map<string, { url?: string; pushUrl?: string }>();
   for (const entry of entries) {
     const match = /^remote\.(.+)\.(url|pushurl)$/.exec(entry.key);
@@ -196,20 +231,19 @@ export function applyStoredUrls(remotes: RemoteUrls[], entries: ConfigEntry[]): 
     storedUrl: stored.get(remote.name)?.url ?? remote.fetchUrl,
     storedPushUrl: stored.get(remote.name)?.pushUrl ?? null,
   }));
-}
+};
 
-export function parseStashes(raw: string): Stash[] {
-  return raw
+export const parseStashes = (raw: string): Stash[] =>
+  raw
     .split('\n')
     .filter(Boolean)
     .map((line) => {
       const [ref = '', message = ''] = line.split(FIELD);
       return { ref, message, index: Number(/\{(\d+)\}/.exec(ref)?.[1] ?? 0) };
     });
-}
 
-export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
-  const [status, branches, remotes, tags, stashes, remoteConfig] = await Promise.all([
+export const readOverview = async (ctx: GitContext, gitDir: string): Promise<RepoOverview> => {
+  const [status, branches, remotes, tags, stashes, remoteConfig, operation] = await Promise.all([
     git(ctx, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
     git(ctx, [
       'for-each-ref',
@@ -221,6 +255,7 @@ export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
     git(ctx, ['tag', '--sort=-creatordate']),
     git(ctx, ['stash', 'list', `--format=%gd${FIELD}%gs`], { allowFailure: true }),
     readConfigEntries(ctx, REMOTE_URL_PATTERN),
+    native.readGitState(gitDir).then(parseOperation),
   ]);
   return {
     status: parseStatus(status),
@@ -228,39 +263,46 @@ export async function readOverview(ctx: GitContext): Promise<RepoOverview> {
     remotes: applyStoredUrls(parseRemotes(remotes), remoteConfig),
     tags: tags.split('\n').filter(Boolean),
     stashes: parseStashes(stashes),
+    operation,
   };
-}
+};
 
-export async function readHistory(ctx: GitContext, ref: string | undefined, limit: number): Promise<Commit[]> {
+export const readHistory = async (ctx: GitContext, ref: string | undefined, limit: number): Promise<Commit[]> => {
   const format = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
   const args = ['log', `--format=${format}`, `-n${limit}`, '--date-order'];
   args.push(ref ?? '--all');
   const raw = await git(ctx, args, { allowFailure: true });
   return parseLog(raw);
-}
+};
 
 /** Every local and remote-tracking branch whose history reaches this commit, not just the ones pointing at it exactly. */
-export async function branchesContaining(ctx: GitContext, hash: string): Promise<string[]> {
+export const branchesContaining = async (ctx: GitContext, hash: string): Promise<string[]> => {
   const raw = await git(ctx, ['branch', '--all', '--contains', hash, '--format=%(refname:short)'], { allowFailure: true });
   return raw
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && line !== 'origin/HEAD');
-}
+};
 
-export async function isRepository(ctx: GitContext): Promise<boolean> {
+export const isRepository = async (ctx: GitContext): Promise<boolean> => {
   const out = await git(ctx, ['rev-parse', '--is-inside-work-tree'], { allowFailure: true });
   return out.trim() === 'true';
-}
+};
 
-export async function topLevel(ctx: GitContext): Promise<string> {
-  return (await git(ctx, ['rev-parse', '--show-toplevel'])).trim();
-}
+export const topLevel = async (ctx: GitContext): Promise<string> => (await git(ctx, ['rev-parse', '--show-toplevel'])).trim();
 
-export async function configGet(ctx: GitContext, key: string): Promise<string | null> {
+/**
+ * The git dir that actually holds MERGE_HEAD & co. for this worktree — not `--git-common-dir`, which
+ * would point at the main worktree's git dir for a linked worktree.
+ */
+export const absoluteGitDir = async (ctx: GitContext): Promise<string> => (await git(ctx, ['rev-parse', '--absolute-git-dir'])).trim();
+
+export const readGitVersion = async (ctx: GitContext): Promise<string> => (await git(ctx, ['--version'])).trim();
+
+export const configGet = async (ctx: GitContext, key: string): Promise<string | null> => {
   const out = await git(ctx, ['config', '--local', '--get', key], { allowFailure: true });
   return out.trim() || null;
-}
+};
 
 const CONFIG_SCOPES: readonly string[] = ['system', 'global', 'local', 'worktree', 'command'];
 
@@ -273,7 +315,7 @@ export interface ConfigEntry {
 }
 
 /** `git config -z --show-scope --show-origin` writes `scope\0origin\0key\nvalue\0` per entry, lowest precedence first. */
-export function parseConfigEntries(raw: string): ConfigEntry[] {
+export const parseConfigEntries = (raw: string): ConfigEntry[] => {
   const fields = raw.split('\0');
   const entries: ConfigEntry[] = [];
   for (let i = 0; i + 2 < fields.length; i += 3) {
@@ -288,19 +330,19 @@ export function parseConfigEntries(raw: string): ConfigEntry[] {
     });
   }
   return entries;
-}
+};
 
 /**
  * Every setting matching an extended regular expression, resolved the way Git resolves it for this
  * repository: local config, the user's global files and whatever their includeIf blocks pull in.
  * Keys are matched lowercased; `-c` options this client adds would show up with `command` scope.
  */
-export async function readConfigEntries(ctx: GitContext, pattern: string): Promise<ConfigEntry[]> {
+export const readConfigEntries = async (ctx: GitContext, pattern: string): Promise<ConfigEntry[]> => {
   const raw = await git(ctx, ['config', '-z', '--show-scope', '--show-origin', '--get-regexp', pattern], { allowFailure: true });
   return parseConfigEntries(raw);
-}
+};
 
-export async function configSet(ctx: GitContext, key: string, value: string | null): Promise<void> {
+export const configSet = async (ctx: GitContext, key: string, value: string | null): Promise<void> => {
   if (value === null) await git(ctx, ['config', '--local', '--unset-all', key], { allowFailure: true });
   else await git(ctx, ['config', '--local', key, value]);
-}
+};

@@ -99,11 +99,16 @@ export interface Settings {
   lastOpenedProjectId?: string;
 }
 
+export type ConflictKind =
+  'both-modified' | 'both-added' | 'both-deleted' | 'added-by-us' | 'added-by-them' | 'deleted-by-us' | 'deleted-by-them';
+
 export interface FileChange {
   path: string;
   origPath?: string;
   index: ChangeKind;
   worktree: ChangeKind;
+  /** Set only for unmerged entries. */
+  conflict?: ConflictKind;
 }
 
 export type ChangeKind = 'unmodified' | 'modified' | 'added' | 'deleted' | 'renamed' | 'copied' | 'untracked' | 'conflicted' | 'typechange';
@@ -115,6 +120,39 @@ export interface RepoStatus {
   behind: number;
   detached: boolean;
   changes: FileChange[];
+  /** `# branch.oid`; null before the first commit. */
+  head: string | null;
+}
+
+export type OperationKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'am' | 'squash';
+
+export interface OperationInProgress {
+  kind: OperationKind;
+  /** Rebase / multi-commit cherry-pick: 1-based step and total. */
+  step?: { current: number; total: number };
+  /** Rebase: the branch being rewritten (short name) and the commit it is replayed onto. */
+  branch?: string;
+  onto?: string;
+  /** The commit being applied: MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD or REBASE_HEAD. */
+  incoming?: string;
+  /** MERGE_MSG / SQUASH_MSG, used to prefill the commit message. */
+  message?: string;
+  /** True when the stop is not a conflict (rebase `edit`/`break`, empty cherry-pick). */
+  paused?: boolean;
+}
+
+/**
+ * Result of a command that may stop half-way (merge, cherry-pick, revert, rebase, am). A non-zero
+ * exit is not an error when the repository is now in an operation: that is a stop the user resolves
+ * through the banner, not a failure.
+ */
+export type OperationOutcome =
+  { kind: 'completed'; output: string } | { kind: 'stopped'; operation: OperationInProgress; conflicts: string[] };
+
+export interface GitVersion {
+  major: number;
+  minor: number;
+  patch: number;
 }
 
 export interface Commit {
@@ -172,6 +210,7 @@ export interface RepoOverview {
   remotes: Remote[];
   tags: string[];
   stashes: Stash[];
+  operation: OperationInProgress | null;
 }
 
 export interface RemoteRepository {

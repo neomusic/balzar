@@ -325,13 +325,17 @@ export function Avatar({ name }: { name: string }) {
   );
 }
 
+export const copyText = async (value: string): Promise<void> => {
+  await navigator.clipboard.writeText(value);
+};
+
 export function CopyButton({ value, className }: { value: string; className?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function handleClick(e: MouseEvent) {
     e.stopPropagation();
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
     } catch {
       // Clipboard access denied or unavailable; nothing useful to recover into.
     }

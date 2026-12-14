@@ -1,0 +1,72 @@
+import type { OperationKind } from '../../shared/model';
+import { Badge, Button, Spinner } from '../components';
+import { confirmAction } from '../confirm';
+import { useApp } from '../context';
+import { useRepo } from './RepoProvider';
+
+const LABELS: Record<OperationKind, string> = {
+  merge: 'Merging',
+  rebase: 'Rebasing',
+  'cherry-pick': 'Cherry-picking',
+  revert: 'Reverting',
+  am: 'Applying patches',
+  squash: 'Squashing',
+};
+
+const SKIPPABLE: readonly OperationKind[] = ['rebase', 'cherry-pick', 'revert', 'am'];
+
+export const OperationBanner = () => {
+  const { api, busy } = useApp();
+  const { project, overview, act, operate } = useRepo();
+  const operation = overview?.operation;
+  if (!operation) return null;
+
+  const conflicts = overview!.status.changes.filter((c) => c.conflict).length;
+  const label = LABELS[operation.kind];
+  const detail = [
+    operation.kind === 'rebase' && operation.branch && operation.onto ? `${operation.branch} onto ${operation.onto.slice(0, 7)}` : null,
+    operation.step ? `step ${operation.step.current} of ${operation.step.total}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const abort = async () => {
+    if (
+      !(await confirmAction(
+        `This discards the ${operation.kind} and restores things to before it started.`,
+        `Abort ${label.toLowerCase()}`,
+        'Abort',
+      ))
+    ) {
+      return;
+    }
+    await act(() => api.abortOperation(project.id), `${label} aborted`);
+  };
+
+  return (
+    <div className="flex items-center gap-2.5 border-b border-line bg-warning/10 px-3.5 py-2 text-[12.5px]">
+      <span className="font-medium text-warning">{label}</span>
+      {detail && <span className="text-muted">{detail}</span>}
+      {conflicts > 0 && <Badge tone="danger">{`${conflicts} conflict${conflicts === 1 ? '' : 's'}`}</Badge>}
+      <span className="flex-1" />
+      {busy && <Spinner />}
+      {SKIPPABLE.includes(operation.kind) && (
+        <Button small disabled={busy} onClick={() => operate(label, () => api.skipOperationStep(project.id))}>
+          Skip
+        </Button>
+      )}
+      <Button small variant="danger" disabled={busy} onClick={abort}>
+        Abort
+      </Button>
+      <Button
+        small
+        variant="primary"
+        disabled={busy || conflicts > 0}
+        title={conflicts > 0 ? `Resolve ${conflicts} conflict${conflicts === 1 ? '' : 's'} first` : undefined}
+        onClick={() => operate(label, () => api.continueOperation(project.id))}
+      >
+        Continue
+      </Button>
+    </div>
+  );
+};

@@ -42,6 +42,8 @@ export const native = {
   secretDelete: (key: string) => invoke<void>('secret_delete', { key }),
   writeAppFile: (relativePath: string, contents: string) => invoke<string>('write_app_file', { relativePath, contents }),
   pathExists: (path: string) => invoke<boolean>('path_exists', { path }),
+  readGitState: (gitDir: string) => invoke<Record<string, string>>('read_git_state', { gitDir }),
+  appendIgnoreRule: (cwd: string, gitPath: string, rule: string) => invoke<void>('append_ignore_rule', { cwd, gitPath, rule }),
   launchOptions: () => invoke<{ screenshot: string | null; open: string | null }>('launch_options'),
   saveScreenshot: (path: string, pngBase64: string) => invoke<void>('save_screenshot', { path, pngBase64 }),
 };

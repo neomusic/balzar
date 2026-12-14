@@ -8,6 +8,14 @@ import { Store } from './core/store';
 import { App } from './ui/App';
 import { AppProvider } from './ui/context';
 
+/** WebView2 and WebKitGTK show "Reload"/"Back" on right-click. Native menus (web/ui/actions) call preventDefault themselves, so this only catches the rest. */
+window.addEventListener('contextmenu', (event) => {
+  if (process.env.NODE_ENV !== 'production') return;
+  const target = event.target as Element | null;
+  if (target?.closest('input, textarea, [contenteditable="true"], .select-text')) return;
+  event.preventDefault();
+});
+
 const SCREENSHOT_FRAMES = 120;
 
 /** Waits roughly `frames` display frames; timers keep ticking when the window is covered or unfocused. */

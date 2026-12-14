@@ -1,0 +1,136 @@
+import { copyText } from '../components';
+import { confirmAction } from '../confirm';
+import type { Action, ActionContext } from './types';
+
+const basename = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+
+const extensionOf = (path: string): string | null => {
+  const base = basename(path);
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(dot + 1) : null;
+};
+
+const folderOf = (path: string): string | null => {
+  const slash = path.lastIndexOf('/');
+  return slash === -1 ? null : path.slice(0, slash + 1);
+};
+
+const revealLabel = (os: 'windows' | 'macos' | 'linux'): string =>
+  os === 'macos' ? 'Finder' : os === 'windows' ? 'Explorer' : 'file manager';
+
+const ignore = (ctx: ActionContext, rule: string, localOnly: boolean) =>
+  ctx.repo.act(
+    () => ctx.api.addIgnoreRule(ctx.facts.project.id, rule, localOnly),
+    `Added to ${localOnly ? 'local excludes' : '.gitignore'}`,
+  );
+
+export const fileActions: readonly Action<'wc-file'>[] = [
+  {
+    id: 'file.stage',
+    target: 'wc-file',
+    group: 'stage',
+    label: () => 'Stage',
+    visible: (target) => !target.staged,
+    run: (target, ctx) => ctx.repo.act(() => ctx.api.stage(ctx.facts.project.id, [target.change.path])),
+  },
+  {
+    id: 'file.unstage',
+    target: 'wc-file',
+    group: 'stage',
+    label: () => 'Unstage',
+    visible: (target) => target.staged,
+    run: (target, ctx) => ctx.repo.act(() => ctx.api.unstage(ctx.facts.project.id, [target.change.path])),
+  },
+  {
+    id: 'file.discard',
+    target: 'wc-file',
+    group: 'stage',
+    opensDialog: true,
+    label: () => 'Discard changes',
+    visible: (target) => !target.staged,
+    run: async (target, ctx) => {
+      if (
+        !ctx.settings.git.discardWithoutAsking &&
+        !(await confirmAction(`Discard all local changes to ${target.change.path}? This cannot be undone.`, 'Discard changes', 'Discard'))
+      ) {
+        return;
+      }
+      await ctx.repo.act(() => ctx.api.discard(ctx.facts.project.id, [target.change.path]), 'Changes discarded');
+    },
+  },
+  {
+    id: 'file.ignore',
+    target: 'wc-file',
+    group: 'ignore',
+    label: () => 'Ignore',
+    visible: (target) => target.change.worktree === 'untracked',
+    children: [
+      {
+        id: 'file.ignore.file',
+        target: 'wc-file',
+        group: 'ignore',
+        label: () => 'This file',
+        run: (target, ctx) => ignore(ctx, target.change.path, false),
+      },
+      {
+        id: 'file.ignore.extension',
+        target: 'wc-file',
+        group: 'ignore',
+        label: (target) => `All *.${extensionOf(target.change.path)}`,
+        visible: (target) => extensionOf(target.change.path) !== null,
+        run: (target, ctx) => ignore(ctx, `*.${extensionOf(target.change.path)}`, false),
+      },
+      {
+        id: 'file.ignore.folder',
+        target: 'wc-file',
+        group: 'ignore',
+        label: (target) => `Folder ${folderOf(target.change.path)}`,
+        visible: (target) => folderOf(target.change.path) !== null,
+        run: (target, ctx) => ignore(ctx, folderOf(target.change.path)!, false),
+      },
+      {
+        id: 'file.ignore.local',
+        target: 'wc-file',
+        group: 'ignore',
+        label: () => 'Exclude locally only',
+        run: (target, ctx) => ignore(ctx, target.change.path, true),
+      },
+    ],
+  },
+  {
+    id: 'file.open',
+    target: 'wc-file',
+    group: 'open',
+    label: () => 'Open',
+    visible: (target) => target.change.worktree !== 'deleted',
+    run: (target, ctx) => ctx.repo.act(() => ctx.api.openFile(ctx.facts.project.id, target.change.path)),
+  },
+  {
+    id: 'file.reveal',
+    target: 'wc-file',
+    group: 'open',
+    label: (_target, facts) => `Reveal in ${revealLabel(facts.os)}`,
+    visible: (target) => target.change.worktree !== 'deleted',
+    run: (target, ctx) => ctx.repo.act(() => ctx.api.revealInFolder(`${ctx.facts.project.path}/${target.change.path}`)),
+  },
+  {
+    id: 'file.copyPath',
+    target: 'wc-file',
+    group: 'copy',
+    label: () => 'Copy path',
+    run: async (target, ctx) => {
+      await copyText(`${ctx.facts.project.path}/${target.change.path}`);
+      ctx.notify('success', 'Copied path');
+    },
+  },
+  {
+    id: 'file.copyRelativePath',
+    target: 'wc-file',
+    group: 'copy',
+    label: () => 'Copy relative path',
+    run: async (target, ctx) => {
+      await copyText(target.change.path);
+      ctx.notify('success', 'Copied relative path');
+    },
+  },
+];

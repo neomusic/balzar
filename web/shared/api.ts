@@ -2,8 +2,10 @@ import type {
   Account,
   AccountDraft,
   Commit,
+  GitVersion,
   Identity,
   OnePasswordStatus,
+  OperationOutcome,
   Project,
   RemoteDraft,
   RemoteRepository,
@@ -35,6 +37,8 @@ export interface BalzarApi {
   onePasswordStatus(): Promise<OnePasswordStatus>;
 
   saveSettings(patch: Partial<Settings>): Promise<Settings>;
+  /** Null when the configured `gitPath` cannot be run or its version string cannot be parsed. */
+  gitVersion(): Promise<GitVersion | null>;
 
   overview(projectId: string): Promise<RepoOverview>;
   history(projectId: string, ref?: string, limit?: number): Promise<Commit[]>;
@@ -50,10 +54,16 @@ export interface BalzarApi {
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;
-  pull(projectId: string): Promise<string>;
+  /** A pull runs a merge or rebase under the hood, so it can stop on conflicts like any other operation. */
+  pull(projectId: string): Promise<OperationOutcome>;
   push(projectId: string): Promise<string>;
   stashSave(projectId: string, message: string): Promise<void>;
   stashApply(projectId: string, index: number): Promise<void>;
+  /** Closes the step in progress; `message` overrides the default for merge, squash, cherry-pick and revert. */
+  continueOperation(projectId: string, message?: string): Promise<OperationOutcome>;
+  abortOperation(projectId: string): Promise<void>;
+  /** Rebase, cherry-pick, revert and am only — merge and squash have no step to skip. */
+  skipOperationStep(projectId: string): Promise<OperationOutcome>;
   /** What Git resolves for the repository, including anything inherited from the user's own config. */
   repoIdentity(projectId: string): Promise<RepoIdentity>;
   /** The same, for every project at once, keyed by project id. */
@@ -65,4 +75,8 @@ export interface BalzarApi {
   testConnection(projectId: string): Promise<string>;
   openExternal(url: string): Promise<void>;
   revealInFolder(path: string): Promise<void>;
+  /** Opens a tracked or untracked file in the repository with the OS default app. */
+  openFile(projectId: string, relativePath: string): Promise<void>;
+  /** Appends a line to `.gitignore`, or to the local-only excludes when `localOnly` is set. */
+  addIgnoreRule(projectId: string, rule: string, localOnly: boolean): Promise<void>;
 }

@@ -1,0 +1,170 @@
+import { describe, expect, test } from 'bun:test';
+import type { BalzarApi } from '../../../web/shared/api';
+import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../../../web/shared/defaults';
+import type { Branch, Commit, FileChange, Project, RepoOverview, Settings } from '../../../web/shared/model';
+import { buildMenu } from '../../../web/ui/actions/build';
+import { branchActions } from '../../../web/ui/actions/branch';
+import { commitActions } from '../../../web/ui/actions/commit';
+import { fileActions } from '../../../web/ui/actions/file';
+import type { Action, ActionContext, MenuSpec, Target, TargetOf } from '../../../web/ui/actions/types';
+import type { RepoController } from '../../../web/ui/repo/RepoProvider';
+
+const project: Project = { id: 'p1', name: 'balzar', path: '/repos/balzar', addedAt: '2026-01-01T00:00:00Z' };
+
+const overview = (operation: RepoOverview['operation'] = null): RepoOverview => ({
+  status: { branch: 'main', upstream: null, ahead: 0, behind: 0, detached: false, changes: [], head: 'abc' },
+  branches: [],
+  remotes: [],
+  tags: [],
+  stashes: [],
+  operation,
+});
+
+const settings: Settings = {
+  gitPath: 'git',
+  onePasswordAgentPath: '',
+  cloneRoot: '/repos',
+  git: GIT_DEFAULTS,
+  editor: EDITOR_DEFAULTS,
+  globalIdentityImported: true,
+};
+
+const makeContext = (operation: RepoOverview['operation'] = null): ActionContext => ({
+  api: {} as BalzarApi,
+  repo: {} as RepoController,
+  settings,
+  notify: () => {},
+  facts: {
+    project,
+    overview: overview(operation),
+    currentBranch: 'main',
+    operation,
+    dirty: false,
+    os: 'macos',
+  },
+});
+
+const branchTarget = (patch: Partial<Branch>): TargetOf<'branch'> => ({
+  kind: 'branch',
+  branch: { name: 'main', remote: false, current: false, ahead: 0, behind: 0, lastCommit: '', ...patch },
+});
+
+const commit = (patch: Partial<Commit> = {}): Commit => ({
+  hash: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  shortHash: 'aaaaaaa',
+  treeHash: 't',
+  parents: [],
+  authorName: 'Ada',
+  authorEmail: 'ada@example.com',
+  date: '2026-01-01T00:00:00Z',
+  subject: 'Fix bug',
+  body: '',
+  refs: [],
+  ...patch,
+});
+
+const fileChange = (patch: Partial<FileChange>): FileChange => ({
+  path: 'src/app.ts',
+  index: 'unmodified',
+  worktree: 'modified',
+  ...patch,
+});
+
+const idsOf = (spec: readonly MenuSpec[]): string[] =>
+  spec.flatMap((item) => (item.kind === 'item' ? [item.id] : item.kind === 'submenu' ? idsOf(item.items) : []));
+
+const run = <K extends Target['kind']>(actions: readonly Action<K>[], target: TargetOf<K>, ctx: ActionContext) =>
+  buildMenu(actions, target, ctx);
+
+describe('branch menu', () => {
+  test('hides Checkout and Delete on the current local branch', () => {
+    const spec = run(branchActions, branchTarget({ current: true }), makeContext());
+    expect(idsOf(spec)).toEqual(['branch.copyName']);
+  });
+
+  test('offers Checkout and Delete on another local branch', () => {
+    const spec = run(branchActions, branchTarget({ name: 'feature' }), makeContext());
+    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.delete', 'branch.copyName']);
+  });
+
+  test('hides Delete and relabels Checkout for a remote branch', () => {
+    const spec = run(branchActions, branchTarget({ name: 'origin/feature', remote: true }), makeContext());
+    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.copyName']);
+    const checkout = spec.find((item) => item.kind === 'item' && item.id === 'branch.checkout');
+    expect(checkout).toMatchObject({ label: 'Checkout as local branch' });
+  });
+
+  test('disables Checkout while an operation is in progress, with a reason', () => {
+    const spec = run(branchActions, branchTarget({ name: 'feature' }), makeContext({ kind: 'merge', incoming: 'abc' }));
+    const checkout = spec.find((item) => item.kind === 'item' && item.id === 'branch.checkout');
+    expect(checkout).toMatchObject({ enabled: false });
+  });
+
+  test('never produces two separators in a row, nor a leading or trailing one', () => {
+    const spec = run(branchActions, branchTarget({ name: 'feature' }), makeContext());
+    expect(spec[0]?.kind).not.toBe('separator');
+    expect(spec[spec.length - 1]?.kind).not.toBe('separator');
+    expect(spec.some((item, i) => item.kind === 'separator' && spec[i + 1]?.kind === 'separator')).toBe(false);
+  });
+});
+
+describe('commits menu', () => {
+  test('offers the Copy submenu for a single commit', () => {
+    const spec = run(commitActions, { kind: 'commits', commits: [commit()] }, makeContext());
+    expect(spec).toMatchObject([{ kind: 'submenu', label: 'Copy' }]);
+  });
+
+  test('hides the Copy submenu once more than one commit is selected', () => {
+    const spec = run(commitActions, { kind: 'commits', commits: [commit(), commit({ hash: 'b' })] }, makeContext());
+    expect(spec).toEqual([]);
+  });
+});
+
+describe('working copy file menu', () => {
+  test('shows Stage, Discard and no Ignore for an unstaged tracked file', () => {
+    const spec = run(fileActions, { kind: 'wc-file', change: fileChange({}), staged: false }, makeContext());
+    expect(idsOf(spec)).toEqual(['file.stage', 'file.discard', 'file.open', 'file.reveal', 'file.copyPath', 'file.copyRelativePath']);
+  });
+
+  test('shows only Unstage for a staged file', () => {
+    const spec = run(
+      fileActions,
+      { kind: 'wc-file', change: fileChange({ worktree: 'unmodified', index: 'added' }), staged: true },
+      makeContext(),
+    );
+    expect(idsOf(spec)).toEqual(['file.unstage', 'file.open', 'file.reveal', 'file.copyPath', 'file.copyRelativePath']);
+  });
+
+  test('offers Ignore with extension and folder entries for an untracked file', () => {
+    const spec = run(
+      fileActions,
+      { kind: 'wc-file', change: fileChange({ path: 'logs/debug.log', worktree: 'untracked' }), staged: false },
+      makeContext(),
+    );
+    const ignoreMenu = spec.find((item) => item.kind === 'submenu' && item.label === 'Ignore');
+    expect(ignoreMenu?.kind).toBe('submenu');
+    expect(idsOf(ignoreMenu && ignoreMenu.kind === 'submenu' ? ignoreMenu.items : [])).toEqual([
+      'file.ignore.file',
+      'file.ignore.extension',
+      'file.ignore.folder',
+      'file.ignore.local',
+    ]);
+  });
+
+  test('drops the extension entry for a file with no extension', () => {
+    const spec = run(
+      fileActions,
+      { kind: 'wc-file', change: fileChange({ path: 'Makefile', worktree: 'untracked' }), staged: false },
+      makeContext(),
+    );
+    const ignoreMenu = spec.find((item) => item.kind === 'submenu' && item.label === 'Ignore');
+    const ids = idsOf(ignoreMenu && ignoreMenu.kind === 'submenu' ? ignoreMenu.items : []);
+    expect(ids).not.toContain('file.ignore.extension');
+  });
+
+  test('hides Open and Reveal for a deleted file', () => {
+    const spec = run(fileActions, { kind: 'wc-file', change: fileChange({ worktree: 'deleted' }), staged: false }, makeContext());
+    expect(idsOf(spec)).not.toContain('file.open');
+    expect(idsOf(spec)).not.toContain('file.reveal');
+  });
+});

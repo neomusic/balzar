@@ -227,6 +227,98 @@ fn path_exists(path: String) -> bool {
     Path::new(&path).exists()
 }
 
+/// Files Balzar may read from a git dir. Deny by default: nothing outside this list is ever opened.
+/// Mirrored in tests/integration/harness.ts — keep the two lists in sync.
+const GIT_STATE_FILES: &[&str] = &[
+    "MERGE_HEAD",
+    "MERGE_MSG",
+    "MERGE_MODE",
+    "SQUASH_MSG",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "REBASE_HEAD",
+    "BISECT_LOG",
+    "ORIG_HEAD",
+    "rebase-merge/head-name",
+    "rebase-merge/onto",
+    "rebase-merge/msgnum",
+    "rebase-merge/end",
+    "rebase-merge/stopped-sha",
+    "rebase-merge/interactive",
+    "rebase-apply/head-name",
+    "rebase-apply/onto",
+    "rebase-apply/next",
+    "rebase-apply/last",
+    "rebase-apply/applying",
+    "rebase-apply/rebasing",
+    "sequencer/todo",
+];
+const GIT_STATE_MAX_BYTES: u64 = 256 * 1024;
+
+#[tauri::command]
+fn read_git_state(git_dir: String) -> CommandResult<HashMap<String, String>> {
+    let dir = std::fs::canonicalize(&git_dir).map_err(err)?;
+    if !dir.join("HEAD").is_file() {
+        return Err("Not a git directory".into());
+    }
+    let mut found = HashMap::new();
+    for name in GIT_STATE_FILES {
+        let path = dir.join(name);
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue;
+        };
+        if !meta.is_file() || meta.len() > GIT_STATE_MAX_BYTES {
+            continue;
+        }
+        found.insert((*name).to_string(), std::fs::read_to_string(&path).unwrap_or_default());
+    }
+    Ok(found)
+}
+
+/// Appends one line to `.gitignore` or `info/exclude`; `git_path` may be relative to `cwd` or
+/// already absolute (as `git rev-parse --git-path` prints it for a linked worktree), and only
+/// those two file names are ever written.
+#[tauri::command]
+fn append_ignore_rule(cwd: String, git_path: String, rule: String) -> CommandResult<()> {
+    let rule = rule.trim();
+    if rule.is_empty() || rule.contains('\n') || rule.contains('\r') {
+        return Err("Invalid ignore rule".into());
+    }
+    let joined = Path::new(&cwd).join(&git_path);
+    let name = joined.file_name().ok_or("Invalid ignore file path")?;
+    if name != "exclude" && name != ".gitignore" {
+        return Err("Invalid ignore file path".into());
+    }
+    let parent = joined.parent().ok_or("Invalid ignore file path")?;
+    std::fs::create_dir_all(parent).map_err(err)?;
+    let canonical_parent = std::fs::canonicalize(parent).map_err(err)?;
+
+    // `exclude` must sit in a real `<git-dir>/info`; `.gitignore` must sit in a real repository root.
+    let in_a_repo = if name == "exclude" {
+        canonical_parent.parent().is_some_and(|git_dir| git_dir.join("HEAD").is_file())
+    } else {
+        canonical_parent.join(".git").exists()
+    };
+    if !in_a_repo {
+        return Err("Not a git repository".into());
+    }
+    let file = canonical_parent.join(name);
+
+    let existing = std::fs::read_to_string(&file).unwrap_or_default();
+    if existing.lines().any(|line| line.trim() == rule) {
+        return Ok(());
+    }
+    let separator = if existing.is_empty() || existing.ends_with('\n') { "" } else { "\n" };
+    use std::io::Write;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&file)
+        .map_err(err)?
+        .write_all(format!("{separator}{rule}\n").as_bytes())
+        .map_err(err)
+}
+
 #[tauri::command]
 fn launch_options(options: State<'_, LaunchOptions>) -> LaunchOptionsDto {
     LaunchOptionsDto {
@@ -320,6 +412,8 @@ pub fn run() {
             secret_delete,
             write_app_file,
             path_exists,
+            read_git_state,
+            append_ignore_rule,
             launch_options,
             save_screenshot
         ])

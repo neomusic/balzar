@@ -4,7 +4,7 @@ import { applyStoredUrls, parseBranches, parseConfigEntries, parseLog, parseRemo
 describe('parseStatus', () => {
   test('reads branch headers and every entry kind', () => {
     const raw = [
-      '# branch.oid 1234',
+      '# branch.oid 793cd1c3b1e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8',
       '# branch.head main',
       '# branch.upstream origin/main',
       '# branch.ab +2 -1',
@@ -19,18 +19,44 @@ describe('parseStatus', () => {
 
     const status = parseStatus(raw);
 
-    expect(status).toMatchObject({ branch: 'main', upstream: 'origin/main', ahead: 2, behind: 1, detached: false });
+    expect(status).toMatchObject({
+      branch: 'main',
+      upstream: 'origin/main',
+      ahead: 2,
+      behind: 1,
+      detached: false,
+      head: '793cd1c3b1e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8',
+    });
     expect(status.changes).toEqual([
       { path: 'README.md', index: 'modified', worktree: 'unmodified' },
       { path: 'src/my file.ts', index: 'unmodified', worktree: 'modified' },
       { path: 'src/new.ts', origPath: 'src/old.ts', index: 'renamed', worktree: 'unmodified' },
-      { path: 'conflict.txt', index: 'conflicted', worktree: 'conflicted' },
+      { path: 'conflict.txt', index: 'conflicted', worktree: 'conflicted', conflict: 'both-modified' },
       { path: 'notes.md', index: 'unmodified', worktree: 'untracked' },
     ]);
   });
 
   test('detects a detached HEAD', () => {
     expect(parseStatus('# branch.head (detached)\0')).toMatchObject({ branch: null, detached: true });
+  });
+
+  test('reads no head before the first commit', () => {
+    expect(parseStatus('# branch.oid (initial)\0')).toMatchObject({ head: null });
+  });
+
+  test('maps every unmerged XY code to its conflict kind', () => {
+    const codes = ['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD'] as const;
+    const raw = codes.map((xy) => `u ${xy} N... 100644 100644 100644 100644 a b c ${xy}.txt`).join('\0');
+    const conflicts = parseStatus(raw).changes.map((c) => c.conflict);
+    expect(conflicts).toEqual([
+      'both-modified',
+      'both-added',
+      'both-deleted',
+      'added-by-us',
+      'added-by-them',
+      'deleted-by-us',
+      'deleted-by-them',
+    ]);
   });
 });
 

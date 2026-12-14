@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Commit, Project } from '../../shared/model';
+import { useContextMenu } from '../actions/useContextMenu';
 import { Avatar, Badge, Empty, relativeTime } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
@@ -18,11 +19,19 @@ function RefBadge({ name }: { name: string }) {
 // branch name — a lane can outlive the branch ref that created it (rebases,
 // deletions), so the graph stays an honest "separate line of history" device
 // rather than a label it can't always back up.
-const GRAPH_PALETTE = ['var(--color-accent-2)', 'var(--color-warning)', 'var(--color-success)', 'var(--color-accent)', '#a78bfa', '#14b8a6'];
+const GRAPH_PALETTE = [
+  'var(--color-accent-2)',
+  'var(--color-warning)',
+  'var(--color-success)',
+  'var(--color-accent)',
+  '#a78bfa',
+  '#14b8a6',
+];
 const ROW_H = 56;
 
 export function History({ project, refName, version }: { project: Project; refName?: string; version: number }) {
   const { api, notify } = useApp();
+  const openMenu = useContextMenu();
   const [commits, setCommits] = useState<Commit[] | null>(null);
   const [selected, setSelected] = useState<Commit | null>(null);
   const [diff, setDiff] = useState('');
@@ -57,7 +66,11 @@ export function History({ project, refName, version }: { project: Project; refNa
 
   const list = commits ?? [];
   const layout = useMemo(
-    () => layoutGraph(list.map((c) => ({ id: c.hash, parentIds: c.parents })), GRAPH_PALETTE),
+    () =>
+      layoutGraph(
+        list.map((c) => ({ id: c.hash, parentIds: c.parents })),
+        GRAPH_PALETTE,
+      ),
     [list],
   );
   const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
@@ -87,7 +100,10 @@ export function History({ project, refName, version }: { project: Project; refNa
                 {list.map((c) => (
                   <div
                     key={c.hash}
+                    tabIndex={0}
                     onClick={() => setSelected(c)}
+                    onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
+                    onKeyDown={openMenu({ kind: 'commits', commits: [c] })}
                     style={{ height: ROW_H }}
                     className={cx(
                       'flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',

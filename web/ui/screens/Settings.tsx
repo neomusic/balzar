@@ -1,7 +1,13 @@
-import { useState } from 'react';
-import type { EditorBehaviour, GitBehaviour, Settings as SettingsModel } from '../../shared/model';
+import { useEffect, useState } from 'react';
+import type { EditorBehaviour, GitBehaviour, GitVersion, Settings as SettingsModel } from '../../shared/model';
 import { Button, Card, Checkbox, Field, Page, PageHeader, SectionTitle, Select, inputClass } from '../components';
 import { useApp } from '../context';
+import { cx } from '../cx';
+
+const MIN_GIT_VERSION = { major: 2, minor: 26 };
+
+const isOutdated = (version: GitVersion): boolean =>
+  version.major < MIN_GIT_VERSION.major || (version.major === MIN_GIT_VERSION.major && version.minor < MIN_GIT_VERSION.minor);
 
 const GIT_OPTIONS: { key: keyof GitBehaviour; label: string }[] = [
   { key: 'fetchAllRemotes', label: 'Fetch from all remotes' },
@@ -19,6 +25,16 @@ const GIT_OPTIONS: { key: keyof GitBehaviour; label: string }[] = [
 export function Settings() {
   const { api, snapshot, attempt } = useApp();
   const [draft, setDraft] = useState<SettingsModel>(snapshot.settings);
+  const [gitVersion, setGitVersion] = useState<GitVersion | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.gitVersion().then((v) => live && setGitVersion(v));
+    return () => {
+      live = false;
+    };
+  }, [api, snapshot.settings.gitPath]);
+
   const set = <K extends keyof SettingsModel>(key: K, value: SettingsModel[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setGit = (key: keyof GitBehaviour, value: boolean) => setDraft((d) => ({ ...d, git: { ...d.git, [key]: value } }));
   const setEditor = <K extends keyof EditorBehaviour>(key: K, value: EditorBehaviour[K]) =>
@@ -60,6 +76,12 @@ export function Settings() {
         </Field>
         <Field label="Git executable" hint="A command on PATH or an absolute path.">
           <input className={`${inputClass} font-mono`} value={draft.gitPath} onChange={(e) => set('gitPath', e.target.value)} />
+          {gitVersion && (
+            <span className={cx('mt-1.5 block text-[11.5px]', isOutdated(gitVersion) ? 'text-warning' : 'text-faint')}>
+              {`Resolved to git ${gitVersion.major}.${gitVersion.minor}.${gitVersion.patch}`}
+              {isOutdated(gitVersion) && ` — Balzar needs at least ${MIN_GIT_VERSION.major}.${MIN_GIT_VERSION.minor}.`}
+            </span>
+          )}
         </Field>
         <Field
           label="1Password SSH agent"

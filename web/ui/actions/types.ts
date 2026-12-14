@@ -1,0 +1,55 @@
+import type { BalzarApi } from '../../shared/api';
+import type { Branch, Commit, FileChange, OperationInProgress, Project, RepoOverview, Settings } from '../../shared/model';
+import type { RepoController } from '../repo/RepoProvider';
+
+/** What was right-clicked. Discriminated so each action declares exactly what it accepts. */
+export type Target =
+  | { kind: 'commits'; commits: Commit[] }
+  | { kind: 'branch'; branch: Branch }
+  | { kind: 'tag'; name: string }
+  | { kind: 'wc-file'; change: FileChange; staged: boolean };
+
+export type TargetOf<K extends Target['kind']> = Extract<Target, { kind: K }>;
+
+/** Read-only facts actions decide on; derived once per menu open, never fetched inside an action's guards. */
+export interface RepoFacts {
+  project: Project;
+  overview: RepoOverview;
+  currentBranch: string | null;
+  operation: OperationInProgress | null;
+  dirty: boolean;
+  os: 'windows' | 'macos' | 'linux';
+}
+
+export interface ActionContext {
+  api: BalzarApi;
+  repo: RepoController;
+  facts: RepoFacts;
+  settings: Settings;
+  notify: (kind: 'info' | 'success' | 'error', text: string) => void;
+}
+
+/** `true` = enabled; a string = disabled, and why (shown as a tooltip). */
+export type Availability = true | string;
+
+export interface Action<K extends Target['kind']> {
+  id: string;
+  target: K;
+  group: string;
+  label: (target: TargetOf<K>, facts: RepoFacts) => string;
+  /** Hidden entirely when false, e.g. "Delete" on the current branch is hidden, not greyed out. */
+  visible?: (target: TargetOf<K>, facts: RepoFacts) => boolean;
+  available?: (target: TargetOf<K>, facts: RepoFacts) => Availability;
+  accelerator?: string;
+  /** merge, rebase, cherry-pick, revert, reset, checkout, stash apply: blocked while an operation is open. */
+  startsOperation?: boolean;
+  /** Adds "…" to the label — the action asks for more input before it runs. */
+  opensDialog?: boolean;
+  children?: readonly Action<K>[];
+  run?: (target: TargetOf<K>, ctx: ActionContext) => Promise<void> | void;
+}
+
+export type MenuSpec =
+  | { kind: 'item'; id: string; label: string; enabled: boolean; accelerator?: string; run: () => void }
+  | { kind: 'separator' }
+  | { kind: 'submenu'; label: string; items: MenuSpec[] };
