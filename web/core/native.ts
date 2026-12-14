@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type Env = Record<string, string>;
 export type OsKind = 'windows' | 'macos' | 'linux';
@@ -46,4 +47,5 @@ export const native = {
   appendIgnoreRule: (cwd: string, gitPath: string, rule: string) => invoke<void>('append_ignore_rule', { cwd, gitPath, rule }),
   launchOptions: () => invoke<{ screenshot: string | null; open: string | null }>('launch_options'),
   saveScreenshot: (path: string, pngBase64: string) => invoke<void>('save_screenshot', { path, pngBase64 }),
+  setWindowTitle: (title: string) => getCurrentWindow().setTitle(title),
 };

@@ -1,0 +1,150 @@
+import type { FileChange } from '../../shared/model';
+import { confirmAction } from '../confirm';
+import type { Action, RepoFacts } from './types';
+
+const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified');
+const stagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked');
+
+/** None of this file's labels depend on facts; stands in for one wherever a label is needed with no repository open. */
+export const EMPTY_REPO_FACTS: RepoFacts = {
+  project: { id: '', name: '', path: '', addedAt: '' },
+  overview: {
+    status: { branch: null, upstream: null, ahead: 0, behind: 0, detached: false, changes: [], head: null },
+    branches: [],
+    remotes: [],
+    tags: [],
+    stashes: [],
+    operation: null,
+  },
+  currentBranch: null,
+  operation: null,
+  dirty: false,
+  os: 'macos',
+};
+
+export const repoActions: readonly Action<'repo'>[] = [
+  {
+    id: 'repo.viewChanges',
+    target: 'repo',
+    group: 'view',
+    accelerator: 'CmdOrCtrl+1',
+    label: () => 'Working Copy',
+    run: (_target, ctx) => ctx.repo.setView({ kind: 'changes' }),
+  },
+  {
+    id: 'repo.viewHistory',
+    target: 'repo',
+    group: 'view',
+    accelerator: 'CmdOrCtrl+2',
+    label: () => 'History',
+    run: (_target, ctx) => ctx.repo.setView({ kind: 'history' }),
+  },
+  {
+    id: 'repo.viewSettings',
+    target: 'repo',
+    group: 'view',
+    accelerator: 'CmdOrCtrl+3',
+    label: () => 'Project Configuration',
+    run: (_target, ctx) => ctx.repo.setView({ kind: 'settings' }),
+  },
+  {
+    id: 'repo.refresh',
+    target: 'repo',
+    group: 'refresh',
+    accelerator: 'CmdOrCtrl+R',
+    label: () => 'Refresh',
+    run: (_target, ctx) => ctx.repo.reload(),
+  },
+  {
+    id: 'repo.fetch',
+    target: 'repo',
+    group: 'network',
+    accelerator: 'CmdOrCtrl+Shift+F',
+    label: () => 'Fetch',
+    run: (_target, ctx) => ctx.repo.network('Fetch', () => ctx.api.fetch(ctx.facts.project.id)),
+  },
+  {
+    id: 'repo.pull',
+    target: 'repo',
+    group: 'network',
+    accelerator: 'CmdOrCtrl+Shift+L',
+    startsOperation: true,
+    label: () => 'Pull',
+    available: (_target, facts) => !!facts.overview.status.upstream || 'No upstream to pull from',
+    run: async (_target, ctx) => {
+      await ctx.repo.operate('Pull', () => ctx.api.pull(ctx.facts.project.id));
+    },
+  },
+  {
+    id: 'repo.push',
+    target: 'repo',
+    group: 'network',
+    accelerator: 'CmdOrCtrl+Shift+P',
+    label: () => 'Push',
+    available: (_target, facts) => !!facts.overview.status.branch || 'Checkout a branch first',
+    run: (_target, ctx) => ctx.repo.network('Push', () => ctx.api.push(ctx.facts.project.id)),
+  },
+  {
+    id: 'repo.stageAll',
+    target: 'repo',
+    group: 'stage',
+    accelerator: 'CmdOrCtrl+Shift+A',
+    label: () => 'Stage All',
+    available: (_target, facts) => unstagedOf(facts.overview.status.changes).length > 0 || 'Nothing to stage',
+    run: (_target, ctx) =>
+      ctx.repo.act(() =>
+        ctx.api.stage(
+          ctx.facts.project.id,
+          unstagedOf(ctx.facts.overview.status.changes).map((c) => c.path),
+        ),
+      ),
+  },
+  {
+    id: 'repo.unstageAll',
+    target: 'repo',
+    group: 'stage',
+    accelerator: 'CmdOrCtrl+Shift+U',
+    label: () => 'Unstage All',
+    available: (_target, facts) => stagedOf(facts.overview.status.changes).length > 0 || 'Nothing staged',
+    run: (_target, ctx) =>
+      ctx.repo.act(() =>
+        ctx.api.unstage(
+          ctx.facts.project.id,
+          stagedOf(ctx.facts.overview.status.changes).map((c) => c.path),
+        ),
+      ),
+  },
+  {
+    id: 'repo.discardAll',
+    target: 'repo',
+    group: 'stage',
+    opensDialog: true,
+    label: () => 'Discard All Changes',
+    available: (_target, facts) => unstagedOf(facts.overview.status.changes).length > 0 || 'Nothing to discard',
+    run: async (_target, ctx) => {
+      const paths = unstagedOf(ctx.facts.overview.status.changes).map((c) => c.path);
+      if (
+        !ctx.settings.git.discardWithoutAsking &&
+        !(await confirmAction(`Discard all local changes? This cannot be undone.`, 'Discard all changes', 'Discard'))
+      ) {
+        return;
+      }
+      await ctx.repo.act(() => ctx.api.discard(ctx.facts.project.id, paths), 'Changes discarded');
+    },
+  },
+  {
+    id: 'repo.reveal',
+    target: 'repo',
+    group: 'manage',
+    label: () => 'Reveal Repository',
+    run: (_target, ctx) => ctx.repo.act(() => ctx.api.revealInFolder(ctx.facts.project.path)),
+  },
+  {
+    id: 'repo.close',
+    target: 'repo',
+    group: 'manage',
+    accelerator: 'CmdOrCtrl+W',
+    label: () => 'Close Repository',
+    run: (_target, ctx) => ctx.repo.close(),
+  },
+];

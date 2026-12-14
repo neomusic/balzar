@@ -43,7 +43,7 @@ async function bootstrap(): Promise<void> {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <AppProvider api={api}>
-        <App openOnStart={launch.open ?? undefined} />
+        <App openOnStart={launch.open ?? undefined} screenshot={!!launch.screenshot} />
       </AppProvider>
     </StrictMode>,
   );

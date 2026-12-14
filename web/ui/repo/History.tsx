@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Commit, Project } from '../../shared/model';
+import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
 import { Avatar, Badge, Empty, relativeTime } from '../components';
 import { useApp } from '../context';
@@ -76,6 +77,14 @@ export function History({ project, refName, version }: { project: Project; refNa
   const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
   const selectedIndex = selected ? list.findIndex((c) => c.hash === selected.hash) : -1;
   const selectedRow = selectedIndex >= 0 ? layout.rows[selectedIndex] : undefined;
+
+  useHotkeys(
+    {
+      ArrowUp: () => setSelected(list[Math.max(selectedIndex - 1, 0)] ?? null),
+      ArrowDown: () => setSelected(list[Math.min(selectedIndex + 1, list.length - 1)] ?? null),
+    },
+    list.length > 0,
+  );
 
   if (commits === null) return <Empty icon="history" title="Loading history…" />;
   if (commits.length === 0) return <Empty icon="history" title="No commits yet" />;

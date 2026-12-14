@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../shared/model';
+import { useAppMenu } from './actions/useAppMenu';
 import { useApp } from './context';
 import { cx } from './cx';
 import { Icon, Logo, type IconName } from './icons';
 import { RepoView } from './repo/RepoView';
 import { Accounts } from './screens/Accounts';
 import { Identities } from './screens/Identities';
+import { KeyboardShortcuts } from './screens/KeyboardShortcuts';
 import { Repositories } from './screens/Repositories';
 import { Settings } from './screens/Settings';
 
-type Screen = 'repositories' | 'accounts' | 'identities' | 'settings';
+type Screen = 'repositories' | 'accounts' | 'identities' | 'settings' | 'shortcuts';
 
 const NAV: { screen: Screen; icon: IconName; label: string }[] = [
   { screen: 'repositories', icon: 'repo', label: 'Repositories' },
@@ -37,7 +39,7 @@ function RailButton({ icon, label, active, onClick }: { icon: IconName; label: s
   );
 }
 
-export function App({ openOnStart }: { openOnStart?: string }) {
+export function App({ openOnStart, screenshot = false }: { openOnStart?: string; screenshot?: boolean }) {
   const { api, snapshot, toasts, attempt } = useApp();
   const [screen, setScreen] = useState<Screen>('repositories');
   const [openProjectId, setOpenProjectId] = useState<string | null>(() =>
@@ -48,7 +50,7 @@ export function App({ openOnStart }: { openOnStart?: string }) {
 
   const closeProject = () => {
     setOpenProjectId(null);
-    if (snapshot.settings.lastOpenedProjectId) void api.saveSettings({ lastOpenedProjectId: undefined });
+    void api.saveSettings({ lastOpenedProjectId: undefined });
   };
 
   const go = (target: Screen) => {
@@ -66,6 +68,14 @@ export function App({ openOnStart }: { openOnStart?: string }) {
     startedWith.current = openOnStart;
     void attempt(() => api.addProject(openOnStart)).then((project) => project && open(project));
   }, [api, attempt, openOnStart]);
+
+  useAppMenu({
+    screenshot,
+    openProject: open,
+    goToSettings: () => go('settings'),
+    goToRepositories: () => go('repositories'),
+    goToShortcuts: () => go('shortcuts'),
+  });
 
   return (
     <div className="grid h-full grid-cols-[64px_1fr]">
@@ -96,6 +106,8 @@ export function App({ openOnStart }: { openOnStart?: string }) {
             <Accounts />
           ) : screen === 'identities' ? (
             <Identities />
+          ) : screen === 'shortcuts' ? (
+            <KeyboardShortcuts os={snapshot.os} />
           ) : (
             <Settings />
           )}

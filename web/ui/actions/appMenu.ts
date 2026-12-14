@@ -1,0 +1,207 @@
+import type { PredefinedMenuItemOptions } from '@tauri-apps/api/menu';
+import type { BalzarApi } from '../../shared/api';
+import type { Project } from '../../shared/model';
+import { registry } from './index';
+import { EMPTY_REPO_FACTS } from './repo';
+import type { Action, RepoFacts, TargetOf } from './types';
+
+export interface CommandContext {
+  api: BalzarApi;
+  attempt: <T>(action: () => Promise<T>, success?: string) => Promise<T | undefined>;
+  openProject: (project: Project) => void;
+  goToSettings: () => void;
+  goToRepositories: () => void;
+  goToShortcuts: () => void;
+}
+
+export type AppMenuEntry =
+  /** `id` from the `repo` registry; the target is always `{ kind: 'repo' }`. */
+  | { kind: 'action'; id: string }
+  | { kind: 'command'; id: string; label: string; accelerator?: string; run: (ctx: CommandContext) => void | Promise<void> }
+  | { kind: 'predefined'; item: PredefinedMenuItemOptions['item']; text?: string }
+  | { kind: 'separator' }
+  | { kind: 'submenu'; label: string; entries: AppMenuEntry[] }
+  | { kind: 'dynamic'; id: 'recent-projects' };
+
+/**
+ * The window menu bar, as data. Items tagged for a later doc in plans/03 (Merge, Rebase, Stash,
+ * Command Palette, Git-operation Undo, Find in History, Open on provider, Apply Patch, terminal
+ * integration) are left out until the feature they depend on exists.
+ */
+export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] => [
+  ...(os === 'macos'
+    ? [
+        {
+          kind: 'submenu' as const,
+          label: 'Balzar',
+          entries: [
+            { kind: 'predefined' as const, item: { About: null } },
+            { kind: 'separator' as const },
+            {
+              kind: 'command' as const,
+              id: 'app.settings',
+              label: 'Settings…',
+              accelerator: 'CmdOrCtrl+,',
+              run: (ctx: CommandContext) => ctx.goToSettings(),
+            },
+            { kind: 'separator' as const },
+            { kind: 'predefined' as const, item: 'Services' as const },
+            { kind: 'separator' as const },
+            { kind: 'predefined' as const, item: 'Hide' as const },
+            { kind: 'predefined' as const, item: 'HideOthers' as const },
+            { kind: 'predefined' as const, item: 'ShowAll' as const },
+            { kind: 'separator' as const },
+            { kind: 'predefined' as const, item: 'Quit' as const },
+          ],
+        },
+      ]
+    : []),
+  {
+    kind: 'submenu',
+    label: 'File',
+    entries: [
+      {
+        kind: 'command',
+        id: 'app.newRepo',
+        label: 'New Repository…',
+        accelerator: 'CmdOrCtrl+Alt+N',
+        run: (ctx) => {
+          ctx.goToRepositories();
+          return ctx.attempt(() => ctx.api.initProject());
+        },
+      },
+      {
+        kind: 'command',
+        id: 'app.addRepo',
+        label: 'Add Existing Repository…',
+        accelerator: 'CmdOrCtrl+O',
+        run: (ctx) => {
+          ctx.goToRepositories();
+          return ctx.attempt(() => ctx.api.addProject());
+        },
+      },
+      {
+        kind: 'command',
+        id: 'app.cloneRepo',
+        label: 'Clone Repository…',
+        accelerator: 'CmdOrCtrl+Shift+O',
+        run: (ctx) => ctx.goToRepositories(),
+      },
+      { kind: 'dynamic', id: 'recent-projects' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.close' },
+      { kind: 'action', id: 'repo.reveal' },
+      ...(os !== 'macos'
+        ? [
+            { kind: 'separator' as const },
+            {
+              kind: 'command' as const,
+              id: 'app.settings',
+              label: 'Settings…',
+              accelerator: 'Ctrl+,',
+              run: (ctx: CommandContext) => ctx.goToSettings(),
+            },
+            ...(os === 'windows' ? [{ kind: 'predefined' as const, item: 'Quit' as const, text: 'Exit' }] : []),
+          ]
+        : []),
+    ],
+  },
+  {
+    kind: 'submenu',
+    label: 'Edit',
+    entries: [
+      { kind: 'predefined', item: 'Undo' },
+      { kind: 'predefined', item: 'Redo' },
+      { kind: 'separator' },
+      { kind: 'predefined', item: 'Cut' },
+      { kind: 'predefined', item: 'Copy' },
+      { kind: 'predefined', item: 'Paste' },
+      { kind: 'predefined', item: 'SelectAll' },
+    ],
+  },
+  {
+    kind: 'submenu',
+    label: 'View',
+    entries: [
+      { kind: 'action', id: 'repo.viewChanges' },
+      { kind: 'action', id: 'repo.viewHistory' },
+      { kind: 'action', id: 'repo.viewSettings' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.refresh' },
+      { kind: 'separator' },
+      {
+        kind: 'command',
+        id: 'app.shortcuts.view',
+        label: 'Keyboard Shortcuts',
+        accelerator: 'CmdOrCtrl+/',
+        run: (ctx) => ctx.goToShortcuts(),
+      },
+      { kind: 'separator' },
+      { kind: 'predefined', item: 'Fullscreen' },
+    ],
+  },
+  {
+    kind: 'submenu',
+    label: 'Repository',
+    entries: [
+      { kind: 'action', id: 'repo.fetch' },
+      { kind: 'action', id: 'repo.pull' },
+      { kind: 'action', id: 'repo.push' },
+    ],
+  },
+  {
+    kind: 'submenu',
+    label: 'Commit',
+    entries: [
+      { kind: 'action', id: 'repo.stageAll' },
+      { kind: 'action', id: 'repo.unstageAll' },
+      { kind: 'action', id: 'repo.discardAll' },
+    ],
+  },
+  {
+    kind: 'submenu',
+    label: 'Window',
+    entries: [
+      { kind: 'predefined', item: 'Minimize' },
+      { kind: 'predefined', item: 'Maximize' },
+      ...(os === 'macos' ? [{ kind: 'predefined' as const, item: 'BringAllToFront' as const }] : []),
+    ],
+  },
+  {
+    kind: 'submenu',
+    label: 'Help',
+    entries: [{ kind: 'command', id: 'app.shortcuts.help', label: 'Keyboard Shortcuts', run: (ctx) => ctx.goToShortcuts() }],
+  },
+];
+
+export const REPO_TARGET: TargetOf<'repo'> = { kind: 'repo' };
+export const repoActionsById = new Map(registry.repo.map((action) => [action.id, action]));
+
+export const labelOf = (action: Action<'repo'>, facts: RepoFacts): string => {
+  const text = action.label(REPO_TARGET, facts);
+  return action.opensDialog ? `${text}…` : text;
+};
+
+export interface MenuHotkey {
+  context: string;
+  key: string;
+  description: string;
+}
+
+/** Every accelerator in the menu bar, read back from the same model and registry that build it. */
+export const menuHotkeys = (os: 'windows' | 'macos' | 'linux'): MenuHotkey[] => {
+  const out: MenuHotkey[] = [];
+  const walk = (entries: AppMenuEntry[], context: string) => {
+    for (const entry of entries) {
+      if (entry.kind === 'submenu') walk(entry.entries, entry.label);
+      else if (entry.kind === 'action') {
+        const action = repoActionsById.get(entry.id);
+        if (action?.accelerator) out.push({ context, key: action.accelerator, description: labelOf(action, EMPTY_REPO_FACTS) });
+      } else if (entry.kind === 'command' && entry.accelerator) {
+        out.push({ context, key: entry.accelerator, description: entry.label });
+      }
+    }
+  };
+  walk(appMenuModel(os), '');
+  return out;
+};

@@ -1,6 +1,6 @@
 import type { Action, ActionContext, Availability, MenuSpec, RepoFacts, Target, TargetOf } from './types';
 
-const availabilityOf = <K extends Target['kind']>(action: Action<K>, target: TargetOf<K>, facts: RepoFacts): Availability => {
+export const availabilityOf = <K extends Target['kind']>(action: Action<K>, target: TargetOf<K>, facts: RepoFacts): Availability => {
   if (action.startsOperation && facts.operation && facts.operation.kind !== 'squash') {
     return `Finish or abort the ${facts.operation.kind} in progress first`;
   }

@@ -24,3 +24,15 @@ test('every accelerator in the registry is unique', () => {
   const accelerators = allActions.flatMap((actions) => walk(actions, (a) => a.accelerator));
   expect(accelerators.length).toBe(new Set(accelerators).size);
 });
+
+const RESERVED_ON_MACOS = new Set(['CmdOrCtrl+H', 'CmdOrCtrl+M', 'CmdOrCtrl+Q']);
+
+test('no accelerator collides with a reserved macOS shortcut', () => {
+  const accelerators = allActions.flatMap((actions) => walk(actions, (a) => a.accelerator));
+  expect(accelerators.filter((a) => RESERVED_ON_MACOS.has(a))).toEqual([]);
+});
+
+test('CmdOrCtrl+W closes the repository rather than the window', () => {
+  const ids = allActions.flatMap((actions) => walk(actions, (a) => (a.accelerator === 'CmdOrCtrl+W' ? a.id : undefined)));
+  expect(ids).toEqual(['repo.close']);
+});

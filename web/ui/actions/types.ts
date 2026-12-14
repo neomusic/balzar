@@ -7,7 +7,8 @@ export type Target =
   | { kind: 'commits'; commits: Commit[] }
   | { kind: 'branch'; branch: Branch }
   | { kind: 'tag'; name: string }
-  | { kind: 'wc-file'; change: FileChange; staged: boolean };
+  | { kind: 'wc-file'; change: FileChange; staged: boolean }
+  | { kind: 'repo' };
 
 export type TargetOf<K extends Target['kind']> = Extract<Target, { kind: K }>;
 

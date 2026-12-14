@@ -7,7 +7,7 @@ import { registry } from './index';
 import { showContextMenu } from './native';
 import type { Action, ActionContext, Target, TargetOf } from './types';
 
-const useActionContext = (): ActionContext | null => {
+export const useActionContext = (): ActionContext | null => {
   const { api, snapshot, notify } = useApp();
   const repo = useRepo();
   return useMemo(() => {

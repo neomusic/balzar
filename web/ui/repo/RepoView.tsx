@@ -1,4 +1,6 @@
 import type { Project } from '../../shared/model';
+import { usePublishLiveActionContext } from '../actions/liveContext';
+import { getAppMenu } from '../actions/useAppMenu';
 import { Button, Empty, Page } from '../components';
 import { History } from './History';
 import { OperationBanner } from './OperationBanner';
@@ -7,6 +9,8 @@ import { RepoProvider, useRepo } from './RepoProvider';
 import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 import { WorkingCopy } from './WorkingCopy';
+
+const syncAppMenu = () => void getAppMenu()?.then((menu) => menu.syncActions());
 
 const Main = () => {
   const { project, overview, repoIdentity, identity, view, version, reload } = useRepo();
@@ -18,13 +22,14 @@ const Main = () => {
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;
 };
 
-const RepoShell = ({ onBack }: { onBack: () => void }) => {
-  const { project, error, reload } = useRepo();
+const RepoShell = () => {
+  const { project, error, reload, close } = useRepo();
+  usePublishLiveActionContext(syncAppMenu);
 
   if (error) {
     return (
       <Page>
-        <Button icon="back" variant="ghost" onClick={onBack}>
+        <Button icon="back" variant="ghost" onClick={close}>
           Repositories
         </Button>
         <Empty icon="repo" title={`Cannot open ${project.name}`}>
@@ -39,7 +44,7 @@ const RepoShell = ({ onBack }: { onBack: () => void }) => {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Toolbar onBack={onBack} />
+      <Toolbar onBack={close} />
       <OperationBanner />
       <div className="grid min-h-0 flex-1 grid-cols-[236px_1fr]">
         <Sidebar />
@@ -52,7 +57,7 @@ const RepoShell = ({ onBack }: { onBack: () => void }) => {
 };
 
 export const RepoView = ({ project, onBack }: { project: Project; onBack: () => void }) => (
-  <RepoProvider project={project}>
-    <RepoShell onBack={onBack} />
+  <RepoProvider project={project} onClose={onBack}>
+    <RepoShell />
   </RepoProvider>
 );

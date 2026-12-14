@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode, SelectHTMLAttributes } from 'react';
 import type { ProviderKind } from '../shared/model';
 import { providerInfo } from '../shared/providers';
@@ -247,6 +247,12 @@ export function Modal({
   footer: ReactNode;
   onClose(): void;
 }) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-[#05060a]/60 backdrop-blur-[3px]"

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { checkMessage } from '../../shared/defaults';
 import { describeRepoIdentity, signsCommits } from '../../shared/identity';
 import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoIdentity, RepoStatus } from '../../shared/model';
+import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
 import { Badge, Button, Checkbox, Empty, StatusDot, inputClass } from '../components';
 import { confirmAction } from '../confirm';
@@ -151,6 +152,22 @@ export function WorkingCopy({
     }
     await run(() => api.discard(project.id, [path]), 'Changes discarded');
   };
+
+  useHotkeys(
+    {
+      ' ': () => {
+        if (!selection) return;
+        void run(() => (selection.staged ? api.unstage(project.id, [selection.path]) : api.stage(project.id, [selection.path])));
+      },
+      Backspace: () => {
+        if (selection && !selection.staged) void discard(selection.path);
+      },
+      Delete: () => {
+        if (selection && !selection.staged) void discard(selection.path);
+      },
+    },
+    status.changes.length > 0,
+  );
 
   const commit = async () => {
     const empty = staged.length === 0 && !amend;

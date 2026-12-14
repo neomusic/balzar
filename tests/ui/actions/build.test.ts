@@ -6,6 +6,7 @@ import { buildMenu } from '../../../web/ui/actions/build';
 import { branchActions } from '../../../web/ui/actions/branch';
 import { commitActions } from '../../../web/ui/actions/commit';
 import { fileActions } from '../../../web/ui/actions/file';
+import { repoActions } from '../../../web/ui/actions/repo';
 import type { Action, ActionContext, MenuSpec, Target, TargetOf } from '../../../web/ui/actions/types';
 import type { RepoController } from '../../../web/ui/repo/RepoProvider';
 
@@ -117,6 +118,63 @@ describe('commits menu', () => {
   test('hides the Copy submenu once more than one commit is selected', () => {
     const spec = run(commitActions, { kind: 'commits', commits: [commit(), commit({ hash: 'b' })] }, makeContext());
     expect(spec).toEqual([]);
+  });
+});
+
+describe('repo menu', () => {
+  const repoTarget: TargetOf<'repo'> = { kind: 'repo' };
+
+  const ctxWith = (status: Partial<RepoOverview['status']>, operation: RepoOverview['operation'] = null): ActionContext => {
+    const ov = overview(operation);
+    return {
+      api: {} as BalzarApi,
+      repo: {} as RepoController,
+      settings,
+      notify: () => {},
+      facts: {
+        project,
+        overview: { ...ov, status: { ...ov.status, ...status } },
+        currentBranch: 'main',
+        operation,
+        dirty: false,
+        os: 'macos',
+      },
+    };
+  };
+
+  const byId = (spec: readonly MenuSpec[], id: string) => spec.find((item) => item.kind === 'item' && item.id === id);
+
+  test('disables Pull while an operation is in progress', () => {
+    const spec = run(repoActions, repoTarget, ctxWith({}, { kind: 'rebase', step: { current: 1, total: 3 } }));
+    expect(byId(spec, 'repo.pull')).toMatchObject({ enabled: false });
+  });
+
+  test('disables Pull with no upstream, enables it once one is set', () => {
+    expect(byId(run(repoActions, repoTarget, ctxWith({ upstream: null })), 'repo.pull')).toMatchObject({ enabled: false });
+    expect(byId(run(repoActions, repoTarget, ctxWith({ upstream: 'origin/main' })), 'repo.pull')).toMatchObject({ enabled: true });
+  });
+
+  test('disables Stage All, Unstage All and Discard All with a clean working copy', () => {
+    const spec = run(repoActions, repoTarget, ctxWith({ changes: [] }));
+    expect(byId(spec, 'repo.stageAll')).toMatchObject({ enabled: false });
+    expect(byId(spec, 'repo.unstageAll')).toMatchObject({ enabled: false });
+    expect(byId(spec, 'repo.discardAll')).toMatchObject({ enabled: false });
+  });
+
+  test('enables Stage All and Discard All with an unstaged file, Unstage All with a staged one', () => {
+    const spec = run(
+      repoActions,
+      repoTarget,
+      ctxWith({
+        changes: [
+          fileChange({ path: 'staged.txt', index: 'added', worktree: 'unmodified' }),
+          fileChange({ path: 'unstaged.txt', worktree: 'modified' }),
+        ],
+      }),
+    );
+    expect(byId(spec, 'repo.stageAll')).toMatchObject({ enabled: true });
+    expect(byId(spec, 'repo.unstageAll')).toMatchObject({ enabled: true });
+    expect(byId(spec, 'repo.discardAll')).toMatchObject({ enabled: true });
   });
 });
 
