@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { EDITOR_DEFAULTS, GIT_DEFAULTS, checkMessage } from '../../web/shared/defaults';
+import { checkMessage } from '../../web/shared/defaults';
+import {GIT_DEFAULTS, EDITOR_DEFAULTS} from './../../web/config'
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from '../../web/core/commands';
 
 test('defaults match the reference client: plain fetch, merge pull, branch-only push', () => {
