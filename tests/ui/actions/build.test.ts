@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { BalzarApi } from '../../../web/shared/api';
-import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../../../web/shared/defaults';
+import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../../../web/config';
 import type { Branch, Commit, FileChange, Project, RepoOverview, Settings } from '../../../web/shared/model';
 import { buildMenu } from '../../../web/ui/actions/build';
 import { branchActions } from '../../../web/ui/actions/branch';

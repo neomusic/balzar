@@ -1,4 +1,4 @@
-import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../shared/defaults';
+import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../config';
 import type { Account, Identity, Project, Settings } from '../shared/model';
 import { native } from './native';
 import { defaultOnePasswordAgentPath } from './onepassword';
