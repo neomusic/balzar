@@ -1,13 +1,14 @@
 import type { BalzarApi } from '../../shared/api';
-import type { Branch, Commit, FileChange, OperationInProgress, Project, RepoOverview, Settings } from '../../shared/model';
+import type { Branch, Commit, FileChange, OperationInProgress, Project, RepoOverview, Settings, Stash } from '../../shared/model';
 import type { RepoController } from '../repo/RepoProvider';
 
-/** What was right-clicked. Discriminated so each action declares exactly what it accepts. */
+/** What was right-clicked (or dropped). Discriminated so each action declares exactly what it accepts. */
 export type Target =
   | { kind: 'commits'; commits: Commit[] }
   | { kind: 'branch'; branch: Branch }
   | { kind: 'tag'; name: string }
   | { kind: 'wc-file'; change: FileChange; staged: boolean }
+  | { kind: 'stash'; stash: Stash }
   | { kind: 'repo' };
 
 export type TargetOf<K extends Target['kind']> = Extract<Target, { kind: K }>;

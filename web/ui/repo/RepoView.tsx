@@ -1,7 +1,10 @@
 import type { Project } from '../../shared/model';
 import { usePublishLiveActionContext } from '../actions/liveContext';
+import { useActionContext } from '../actions/useContextMenu';
 import { getAppMenu } from '../actions/useAppMenu';
 import { Button, Empty, Page } from '../components';
+import { DragGhost } from '../dnd/DragGhost';
+import { DragProvider } from '../dnd/DragProvider';
 import { History } from './History';
 import { OperationBanner } from './OperationBanner';
 import { ProjectSettings } from './ProjectSettings';
@@ -24,6 +27,7 @@ const Main = () => {
 
 const RepoShell = () => {
   const { project, error, reload, close } = useRepo();
+  const actionContext = useActionContext();
   usePublishLiveActionContext(syncAppMenu);
 
   if (error) {
@@ -43,16 +47,19 @@ const RepoShell = () => {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Toolbar onBack={close} />
-      <OperationBanner />
-      <div className="grid min-h-0 flex-1 grid-cols-[236px_1fr]">
-        <Sidebar />
-        <main className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-          <Main />
-        </main>
+    <DragProvider ctx={actionContext}>
+      <div className="flex h-full min-h-0 flex-col">
+        <Toolbar onBack={close} />
+        <OperationBanner />
+        <div className="grid min-h-0 flex-1 grid-cols-[236px_1fr]">
+          <Sidebar />
+          <main className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+            <Main />
+          </main>
+        </div>
       </div>
-    </div>
+      <DragGhost />
+    </DragProvider>
   );
 };
 

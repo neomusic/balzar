@@ -1,8 +1,12 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../cx';
 
-export function Split({ children }: { children: ReactNode }) {
-  return <div className="grid min-h-0 flex-1 grid-cols-[minmax(300px,38%)_1fr]">{children}</div>;
+export function Split({ children, className, ...rest }: { children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx('grid min-h-0 flex-1 grid-cols-[minmax(300px,38%)_1fr]', className)} {...rest}>
+      {children}
+    </div>
+  );
 }
 
 export function Pane({ children }: { children: ReactNode }) {
@@ -17,6 +21,10 @@ export function PaneHeader({ bordered, children }: { bordered?: boolean; childre
   );
 }
 
-export function PaneScroll({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 overflow-auto">{children}</div>;
+export function PaneScroll({ children, className, ...rest }: { children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx('min-h-0 flex-1 overflow-auto', className)} data-autoscroll {...rest}>
+      {children}
+    </div>
+  );
 }

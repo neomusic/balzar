@@ -8,6 +8,8 @@ import { Badge, Button, Checkbox, Empty, StatusDot, inputClass } from '../compon
 import { confirmAction } from '../confirm';
 import { useApp } from '../context';
 import { cx } from '../cx';
+import { useDraggable } from '../dnd/useDraggable';
+import { useDropTarget } from '../dnd/useDropTarget';
 import { Icon } from '../icons';
 import { FileDiff } from './Diff';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
@@ -53,6 +55,7 @@ function MessageHints({ message, editor }: { message: string; editor: EditorBeha
 function FileRow({
   change,
   kind,
+  staged,
   selected,
   action,
   onSelect,
@@ -60,11 +63,13 @@ function FileRow({
 }: {
   change: FileChange;
   kind: ChangeKind;
+  staged: boolean;
   selected: boolean;
   action: { icon: 'plus' | 'back'; title: string; run(): void };
   onSelect(): void;
   onContextMenu: (event: React.MouseEvent | React.KeyboardEvent) => void;
 }) {
+  const draggable = useDraggable({ kind: 'files', paths: [change.path], staged });
   const slash = change.path.lastIndexOf('/');
   return (
     <div
@@ -73,6 +78,7 @@ function FileRow({
       onClick={onSelect}
       onContextMenu={onContextMenu}
       onKeyDown={onContextMenu}
+      onPointerDown={draggable.onPointerDown}
     >
       <StatusDot letter={STATUS[kind].letter} className={STATUS[kind].className} />
       <span className="min-w-0 flex-1 truncate" title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}>
@@ -169,6 +175,10 @@ export function WorkingCopy({
     status.changes.length > 0,
   );
 
+  const workingCopyDrop = useDropTarget({ kind: 'working-copy' });
+  const unstagedDrop = useDropTarget({ kind: 'unstaged-area' });
+  const stagedDrop = useDropTarget({ kind: 'staged-area' });
+
   const commit = async () => {
     const empty = staged.length === 0 && !amend;
     if (
@@ -204,7 +214,7 @@ export function WorkingCopy({
   const stagedCount = staged.length;
 
   return (
-    <Split>
+    <Split data-drop-id={workingCopyDrop['data-drop-id']} className={cx(workingCopyDrop.active && 'ring-2 ring-accent ring-inset')}>
       <Pane>
         <PaneHeader>
           Unstaged <Badge>{unstaged.length}</Badge>
@@ -233,12 +243,19 @@ export function WorkingCopy({
             Discard
           </Button>
         </PaneHeader>
-        <PaneScroll>
+        <PaneScroll
+          data-drop-id={unstagedDrop['data-drop-id']}
+          className={cx(
+            unstagedDrop.active && 'ring-2 ring-accent ring-inset',
+            unstagedDrop.compatible && 'ring-1 ring-accent/40 ring-inset',
+          )}
+        >
           {unstaged.map((c) => (
             <FileRow
               key={`u:${c.path}`}
               change={c}
               kind={c.worktree}
+              staged={false}
               selected={selection?.path === c.path && !selection.staged}
               action={{ icon: 'plus', title: 'Stage', run: () => run(() => api.stage(project.id, [c.path])) }}
               onSelect={() => setSelection({ path: c.path, staged: false })}
@@ -264,12 +281,16 @@ export function WorkingCopy({
             Unstage all
           </Button>
         </PaneHeader>
-        <PaneScroll>
+        <PaneScroll
+          data-drop-id={stagedDrop['data-drop-id']}
+          className={cx(stagedDrop.active && 'ring-2 ring-accent ring-inset', stagedDrop.compatible && 'ring-1 ring-accent/40 ring-inset')}
+        >
           {staged.map((c) => (
             <FileRow
               key={`s:${c.path}`}
               change={c}
               kind={c.index}
+              staged={true}
               selected={selection?.path === c.path && selection.staged}
               action={{ icon: 'back', title: 'Unstage', run: () => run(() => api.unstage(project.id, [c.path])) }}
               onSelect={() => setSelection({ path: c.path, staged: true })}

@@ -2,7 +2,9 @@ import { branchActions } from './branch';
 import { commitActions } from './commit';
 import { fileActions } from './file';
 import { repoActions } from './repo';
+import { stashActions } from './stash';
 import { tagActions } from './tag';
+import type { Action, Target } from './types';
 
 export const registry = {
   commits: commitActions,
@@ -10,4 +12,9 @@ export const registry = {
   tag: tagActions,
   'wc-file': fileActions,
   repo: repoActions,
+  stash: stashActions,
 };
+
+/** Looks a target kind up in the registry without the caller having to know which array that is. */
+export const actionsFor = (kind: Target['kind']): readonly Action<Target['kind']>[] | undefined =>
+  registry[kind] as unknown as readonly Action<Target['kind']>[] | undefined;

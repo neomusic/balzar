@@ -5,6 +5,8 @@ import { useContextMenu } from '../actions/useContextMenu';
 import { Avatar, Badge, Empty, relativeTime } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
+import { useDraggable } from '../dnd/useDraggable';
+import { useDropTarget } from '../dnd/useDropTarget';
 import { CommitDiff } from './Diff';
 import { CommitInspector } from './CommitInspector';
 import { CommitGraph } from './graph/CommitGraph';
@@ -15,6 +17,58 @@ function RefBadge({ name }: { name: string }) {
   const label = name.replace(/^HEAD -> /, '').replace(/^tag: /, '');
   return <Badge tone={name.startsWith('tag: ') ? 'warning' : name.startsWith('HEAD') ? 'head' : 'accent'}>{label}</Badge>;
 }
+
+const isHead = (commit: Commit) => commit.refs.some((r) => r.startsWith('HEAD'));
+
+const CommitRow = ({
+  commit,
+  selected,
+  height,
+  onSelect,
+  onContextMenu,
+}: {
+  commit: Commit;
+  selected: boolean;
+  height: number;
+  onSelect: () => void;
+  onContextMenu: (event: React.MouseEvent | React.KeyboardEvent) => void;
+}) => {
+  const draggable = useDraggable({ kind: 'commits', commits: [commit] });
+  const drop = useDropTarget({ kind: 'head-row' });
+  const isHeadRow = isHead(commit);
+
+  return (
+    <div
+      tabIndex={0}
+      onClick={onSelect}
+      onContextMenu={onContextMenu}
+      onKeyDown={onContextMenu}
+      onPointerDown={draggable.onPointerDown}
+      data-drop-id={isHeadRow ? drop['data-drop-id'] : undefined}
+      style={{ height }}
+      className={cx(
+        'flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',
+        !selected && 'hover:bg-panel',
+        isHeadRow && drop.active && 'ring-2 ring-accent',
+        isHeadRow && drop.compatible && 'ring-1 ring-accent/40',
+      )}
+    >
+      <Avatar name={commit.authorName} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          {commit.refs.map((r) => (
+            <RefBadge key={r} name={r} />
+          ))}
+          <span className="truncate">{commit.subject}</span>
+        </div>
+        <div className="truncate text-faint">
+          {commit.authorName} · {relativeTime(commit.date)}
+        </div>
+      </div>
+      <span className="shrink-0 font-mono text-xs text-faint">{commit.shortHash}</span>
+    </div>
+  );
+};
 
 // Colors assigned to graph lanes in discovery order, not tied to any particular
 // branch name — a lane can outlive the branch ref that created it (rebases,
@@ -107,32 +161,14 @@ export function History({ project, refName, version }: { project: Project; refNa
               <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} />
               <div className="min-w-0 flex-1">
                 {list.map((c) => (
-                  <div
+                  <CommitRow
                     key={c.hash}
-                    tabIndex={0}
-                    onClick={() => setSelected(c)}
+                    commit={c}
+                    selected={selected?.hash === c.hash}
+                    height={ROW_H}
+                    onSelect={() => setSelected(c)}
                     onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
-                    onKeyDown={openMenu({ kind: 'commits', commits: [c] })}
-                    style={{ height: ROW_H }}
-                    className={cx(
-                      'flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',
-                      selected?.hash !== c.hash && 'hover:bg-panel',
-                    )}
-                  >
-                    <Avatar name={c.authorName} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        {c.refs.map((r) => (
-                          <RefBadge key={r} name={r} />
-                        ))}
-                        <span className="truncate">{c.subject}</span>
-                      </div>
-                      <div className="truncate text-faint">
-                        {c.authorName} · {relativeTime(c.date)}
-                      </div>
-                    </div>
-                    <span className="shrink-0 font-mono text-xs text-faint">{c.shortHash}</span>
-                  </div>
+                  />
                 ))}
               </div>
             </div>

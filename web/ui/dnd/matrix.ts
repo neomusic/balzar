@@ -1,0 +1,56 @@
+import { actionsFor } from '../actions/index';
+import { availabilityOf } from '../actions/build';
+import type { RepoFacts } from '../actions/types';
+import type { DragPayload, DropIntent, DropTargetSpec } from './types';
+
+const isAvailable = (intent: DropIntent, facts: RepoFacts): boolean => {
+  const action = actionsFor(intent.target.kind)?.find((a) => a.id === intent.actionId);
+  return action ? availabilityOf(action, intent.target, facts) === true : false;
+};
+
+/**
+ * What dropping `payload` on `target` would do, right now. Cells with no backing registry action yet
+ * (commits anywhere, branch onto branch, branch/tag onto a remote, stash onto anything but working
+ * copy, files onto the stash area) return no intent — they wait on docs 06, 08, 09, 15 and 20.
+ */
+export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: RepoFacts): DropIntent[] => {
+  const candidates: DropIntent[] = [];
+
+  if (payload.kind === 'branch' && payload.remote && target.kind === 'working-copy') {
+    const branch = facts.overview.branches.find((b) => b.name === payload.name && b.remote);
+    if (branch)
+      candidates.push({
+        actionId: 'branch.checkout',
+        target: { kind: 'branch', branch },
+        label: `Checkout ${branch.name} as local branch`,
+      });
+  }
+
+  if (payload.kind === 'tag' && target.kind === 'working-copy') {
+    candidates.push({
+      actionId: 'tag.checkout',
+      target: { kind: 'tag', name: payload.name },
+      label: `Checkout ${payload.name} (detached)`,
+    });
+  }
+
+  if (payload.kind === 'stash' && target.kind === 'working-copy') {
+    candidates.push({
+      actionId: 'stash.apply',
+      target: { kind: 'stash', stash: payload.stash },
+      label: `Apply stash: ${payload.stash.message}`,
+    });
+  }
+
+  if (payload.kind === 'files') {
+    const change = facts.overview.status.changes.find((c) => c.path === payload.paths[0]);
+    if (change && payload.staged && target.kind === 'unstaged-area') {
+      candidates.push({ actionId: 'file.unstage', target: { kind: 'wc-file', change, staged: true }, label: `Unstage ${change.path}` });
+    }
+    if (change && !payload.staged && target.kind === 'staged-area') {
+      candidates.push({ actionId: 'file.stage', target: { kind: 'wc-file', change, staged: false }, label: `Stage ${change.path}` });
+    }
+  }
+
+  return candidates.filter((intent) => isAvailable(intent, facts));
+};
