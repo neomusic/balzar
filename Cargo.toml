@@ -1,6 +1,6 @@
 [package]
 name = "balzar"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cross-platform Git client with per-project identities and enterprise providers"
 edition = "2021"
 rust-version = "1.80"
