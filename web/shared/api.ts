@@ -2,6 +2,8 @@ import type {
   Account,
   AccountDraft,
   Commit,
+  CommitSearchCriteria,
+  CommitSearchResult,
   GitVersion,
   Identity,
   OnePasswordStatus,
@@ -42,6 +44,7 @@ export interface BalzarApi {
 
   overview(projectId: string): Promise<RepoOverview>;
   history(projectId: string, ref?: string, limit?: number): Promise<Commit[]>;
+  searchHistory(projectId: string, criteria: CommitSearchCriteria): Promise<CommitSearchResult>;
   commitDiff(projectId: string, hash: string): Promise<string>;
   /** Every local and remote-tracking branch whose history includes this commit, not just the ones pointing at it exactly. */
   branchesContaining(projectId: string, hash: string): Promise<string[]>;
