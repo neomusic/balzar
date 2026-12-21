@@ -173,6 +173,23 @@ export interface Commit {
   refs: string[];
 }
 
+export interface CommitSearchCriteria {
+  message?: string;
+  author?: string;
+  hash?: string;
+  /** Inclusive date, yyyy-mm-dd. */
+  dateFrom?: string;
+  /** Inclusive date, yyyy-mm-dd. */
+  dateTo?: string;
+  /** Branch name; absent = all branches. */
+  ref?: string;
+}
+
+export interface CommitSearchResult {
+  commits: Commit[];
+  truncated: boolean;
+}
+
 export interface Branch {
   name: string;
   remote: boolean;
