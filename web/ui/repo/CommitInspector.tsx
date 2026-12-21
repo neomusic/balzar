@@ -27,6 +27,8 @@ function refTone(name: string, headNames: Set<string>): BadgeTone {
   return headNames.has(name) ? 'head' : 'accent';
 }
 
+const NEUTRAL_PARENT_COLOR = 'var(--color-muted)';
+
 interface ParentLine {
   hash: string;
   shortHash: string;
@@ -50,7 +52,7 @@ export function CommitInspector({
 }: {
   projectId: string;
   commit: Commit;
-  graphRow: GraphRow;
+  graphRow?: GraphRow;
   commitsByHash: Map<string, Commit>;
   onJump(hash: string): void;
 }) {
@@ -71,7 +73,11 @@ export function CommitInspector({
 
   const parents: ParentLine[] = commit.parents.map((hash, idx) => {
     const known = commitsByHash.get(hash);
-    const color = idx === 0 ? graphRow.color : (graphRow.divergeTo[idx - 1]?.color ?? graphRow.color);
+    const color = graphRow
+      ? idx === 0
+        ? graphRow.color
+        : (graphRow.divergeTo[idx - 1]?.color ?? graphRow.color)
+      : NEUTRAL_PARENT_COLOR;
     return { hash, shortHash: known?.shortHash ?? hash.slice(0, 7), subject: known?.subject ?? null, color };
   });
 
