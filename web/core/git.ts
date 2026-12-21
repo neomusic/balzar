@@ -2,6 +2,8 @@ import type {
   Branch,
   ChangeKind,
   Commit,
+  CommitSearchCriteria,
+  CommitSearchResult,
   ConfigScope,
   ConflictKind,
   FileChange,
@@ -273,6 +275,52 @@ export const readHistory = async (ctx: GitContext, ref: string | undefined, limi
   args.push(ref ?? '--all');
   const raw = await git(ctx, args, { allowFailure: true });
   return parseLog(raw);
+};
+
+export const SEARCH_LIMIT = 500;
+
+/**
+ * `--fixed-strings`/`--regexp-ignore-case` are always passed, inert when
+ * neither `--author` nor `--grep` ends up present — simpler than
+ * conditionally adding them per-flag.
+ */
+export const searchHistoryArgs = (criteria: CommitSearchCriteria): string[] => {
+  const format = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
+  const args = ['log', `--format=${format}`, `-n${SEARCH_LIMIT}`, '--date-order', '--fixed-strings', '--regexp-ignore-case'];
+  if (criteria.author) args.push(`--author=${criteria.author}`);
+  if (criteria.message) args.push(`--grep=${criteria.message}`);
+  args.push(criteria.ref ?? '--all');
+  return args;
+};
+
+export const isTruncatedResult = (rawCommits: readonly Commit[]): boolean => rawCommits.length >= SEARCH_LIMIT;
+
+/**
+ * Hash and date can't be pushed into git log flags: git has no "hash starts
+ * with" filter, and --since/--until filter by commit date while the date
+ * shown in the UI (and typed here) is author date (%aI) — the two can differ
+ * by months after a rebase or cherry-pick. Dates are compared as parsed
+ * instants, not raw ISO strings: each commit's %aI carries its own UTC
+ * offset, and two differently-offset ISO strings don't always sort the same
+ * way their underlying instants do.
+ */
+export const applySearchFilters = (commits: readonly Commit[], criteria: CommitSearchCriteria): Commit[] => {
+  let result = commits.slice();
+  if (criteria.hash) {
+    const needle = criteria.hash.toLowerCase();
+    result = result.filter((c) => c.hash.startsWith(needle));
+  }
+  const fromMs = criteria.dateFrom ? new Date(`${criteria.dateFrom}T00:00:00`).getTime() : undefined;
+  const toMs = criteria.dateTo ? new Date(`${criteria.dateTo}T23:59:59.999`).getTime() : undefined;
+  if (fromMs !== undefined) result = result.filter((c) => new Date(c.date).getTime() >= fromMs);
+  if (toMs !== undefined) result = result.filter((c) => new Date(c.date).getTime() <= toMs);
+  return result;
+};
+
+export const searchHistory = async (ctx: GitContext, criteria: CommitSearchCriteria): Promise<CommitSearchResult> => {
+  const raw = await git(ctx, searchHistoryArgs(criteria), { allowFailure: true });
+  const commits = parseLog(raw);
+  return { commits: applySearchFilters(commits, criteria), truncated: isTruncatedResult(commits) };
 };
 
 /** Every local and remote-tracking branch whose history reaches this commit, not just the ones pointing at it exactly. */
