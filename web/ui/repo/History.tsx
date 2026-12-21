@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Commit, Project } from '../../shared/model';
+import type { Commit, CommitSearchCriteria, CommitSearchResult, Project } from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
-import { Avatar, Badge, Empty, relativeTime } from '../components';
+import { Avatar, Badge, Button, Empty, Select, inputClass, relativeTime } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
 import { useDraggable } from '../dnd/useDraggable';
@@ -12,6 +12,7 @@ import { CommitInspector } from './CommitInspector';
 import { CommitGraph, hiddenLaneCount } from './graph/CommitGraph';
 import { layoutGraph } from './graph/layout';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
+import { useRepo } from './RepoProvider';
 
 function RefBadge({ name }: { name: string }) {
   const label = name.replace(/^HEAD -> /, '').replace(/^tag: /, '');
@@ -86,10 +87,19 @@ const ROW_H = 56;
 
 export function History({ project, refName, version }: { project: Project; refName?: string; version: number }) {
   const { api, notify, snapshot } = useApp();
+  const { overview } = useRepo();
   const openMenu = useContextMenu();
   const [commits, setCommits] = useState<Commit[] | null>(null);
   const [selected, setSelected] = useState<Commit | null>(null);
   const [diff, setDiff] = useState('');
+  const [criteria, setCriteria] = useState<CommitSearchCriteria>({});
+  const [search, setSearch] = useState<CommitSearchResult | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const setCriterion = <K extends keyof CommitSearchCriteria>(key: K, value: CommitSearchCriteria[K]) =>
+    setCriteria((c) => ({ ...c, [key]: value || undefined }));
+  const isSearching = Object.values(criteria).some(Boolean);
+  const dateRangeInvalid = Boolean(criteria.dateFrom && criteria.dateTo && criteria.dateFrom > criteria.dateTo);
 
   useEffect(() => {
     let live = true;
@@ -119,20 +129,34 @@ export function History({ project, refName, version }: { project: Project; refNa
     };
   }, [api, project.id, selected]);
 
-  const list = commits ?? [];
+  useEffect(() => {
+    if (!isSearching || dateRangeInvalid) {
+      setSearch(null);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      api.searchHistory(project.id, criteria).then(
+        (result) => live && setSearch(result),
+        (e: unknown) => live && notify('error', String(e)),
+      );
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [api, notify, project.id, criteria, isSearching, dateRangeInvalid]);
+
+  const list = isSearching ? (search?.commits ?? []) : (commits ?? []);
   const layout = useMemo(
-    () =>
-      layoutGraph(
-        list.map((c) => ({ id: c.hash, parentIds: c.parents })),
-        GRAPH_PALETTE,
-      ),
-    [list],
+    () => layoutGraph(isSearching ? [] : list.map((c) => ({ id: c.hash, parentIds: c.parents })), GRAPH_PALETTE),
+    [list, isSearching],
   );
   const maxVisibleLanes = snapshot.settings.graph.maxVisibleLanes;
-  const hiddenLanes = hiddenLaneCount(layout.laneCount, maxVisibleLanes);
+  const hiddenLanes = isSearching ? 0 : hiddenLaneCount(layout.laneCount, maxVisibleLanes);
   const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
   const selectedIndex = selected ? list.findIndex((c) => c.hash === selected.hash) : -1;
-  const selectedRow = selectedIndex >= 0 ? layout.rows[selectedIndex] : undefined;
+  const selectedRow = !isSearching && selectedIndex >= 0 ? layout.rows[selectedIndex] : undefined;
 
   useHotkeys(
     {
