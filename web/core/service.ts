@@ -17,6 +17,7 @@ import {
   readGitVersion,
   readHistory,
   readOverview,
+  searchHistory,
   topLevel,
   type GitContext,
 } from './git';
@@ -257,6 +258,8 @@ export const createService = (store: Store): BalzarApi => {
     },
 
     history: (projectId, ref, limit = 300) => readHistory(repoCtx(projectId), ref, limit),
+
+    searchHistory: (projectId, criteria) => searchHistory(repoCtx(projectId), criteria),
 
     commitDiff: (projectId, hash) => git(repoCtx(projectId), ['show', '--format=', '--patch', '--find-renames', hash]),
 
