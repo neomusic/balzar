@@ -9,7 +9,7 @@ import { useDraggable } from '../dnd/useDraggable';
 import { useDropTarget } from '../dnd/useDropTarget';
 import { CommitDiff } from './Diff';
 import { CommitInspector } from './CommitInspector';
-import { CommitGraph } from './graph/CommitGraph';
+import { CommitGraph, hiddenLaneCount } from './graph/CommitGraph';
 import { layoutGraph } from './graph/layout';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 
@@ -85,7 +85,7 @@ const GRAPH_PALETTE = [
 const ROW_H = 56;
 
 export function History({ project, refName, version }: { project: Project; refName?: string; version: number }) {
-  const { api, notify } = useApp();
+  const { api, notify, snapshot } = useApp();
   const openMenu = useContextMenu();
   const [commits, setCommits] = useState<Commit[] | null>(null);
   const [selected, setSelected] = useState<Commit | null>(null);
@@ -128,6 +128,8 @@ export function History({ project, refName, version }: { project: Project; refNa
       ),
     [list],
   );
+  const maxVisibleLanes = snapshot.settings.graph.maxVisibleLanes;
+  const hiddenLanes = hiddenLaneCount(layout.laneCount, maxVisibleLanes);
   const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
   const selectedIndex = selected ? list.findIndex((c) => c.hash === selected.hash) : -1;
   const selectedRow = selectedIndex >= 0 ? layout.rows[selectedIndex] : undefined;
@@ -148,6 +150,14 @@ export function History({ project, refName, version }: { project: Project; refNa
       <Pane>
         <PaneHeader>
           {refName ?? 'All branches'} <Badge>{commits.length}</Badge>
+          {hiddenLanes > 0 && (
+            <Badge
+              tone="neutral"
+              title={`${hiddenLanes} branch lines beyond the configured limit share one line in the graph. Adjust it in Settings.`}
+            >
+              +{hiddenLanes} more lines
+            </Badge>
+          )}
         </PaneHeader>
         <PaneScroll>
           <div className="relative">
@@ -158,7 +168,7 @@ export function History({ project, refName, version }: { project: Project; refNa
               />
             )}
             <div className="flex">
-              <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} />
+              <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} maxVisibleLanes={maxVisibleLanes} />
               <div className="min-w-0 flex-1">
                 {list.map((c) => (
                   <CommitRow

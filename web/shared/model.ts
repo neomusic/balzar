@@ -88,6 +88,10 @@ export interface EditorBehaviour {
   showGuide: boolean;
 }
 
+export interface GraphBehaviour {
+  maxVisibleLanes: number;
+}
+
 export interface Settings {
   gitPath: string;
   onePasswordAgentPath: string;
@@ -95,6 +99,7 @@ export interface Settings {
   cloneRoot: string;
   git: GitBehaviour;
   editor: EditorBehaviour;
+  graph: GraphBehaviour;
   globalIdentityImported: boolean;
   lastOpenedProjectId?: string;
 }

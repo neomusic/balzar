@@ -1,4 +1,4 @@
-import { EditorBehaviour, GitBehaviour } from "../shared/model";
+import { EditorBehaviour, GitBehaviour, GraphBehaviour } from '../shared/model';
 
 export const GIT_DEFAULTS: GitBehaviour = {
   fetchAllRemotes: false,
@@ -18,4 +18,8 @@ export const EDITOR_DEFAULTS: EditorBehaviour = {
   bodyLineLimit: 72,
   showSubjectCounter: false,
   showGuide: true,
+};
+
+export const GRAPH_DEFAULTS: GraphBehaviour = {
+  maxVisibleLanes: 12,
 };

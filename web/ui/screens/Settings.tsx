@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { EditorBehaviour, GitBehaviour, GitVersion, Settings as SettingsModel } from '../../shared/model';
+import type { EditorBehaviour, GitBehaviour, GraphBehaviour, GitVersion, Settings as SettingsModel } from '../../shared/model';
 import { Button, Card, Checkbox, Field, Page, PageHeader, SectionTitle, Select, inputClass } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
@@ -39,13 +39,16 @@ export function Settings() {
   const setGit = (key: keyof GitBehaviour, value: boolean) => setDraft((d) => ({ ...d, git: { ...d.git, [key]: value } }));
   const setEditor = <K extends keyof EditorBehaviour>(key: K, value: EditorBehaviour[K]) =>
     setDraft((d) => ({ ...d, editor: { ...d.editor, [key]: value } }));
+  const setGraph = <K extends keyof GraphBehaviour>(key: K, value: GraphBehaviour[K]) =>
+    setDraft((d) => ({ ...d, graph: { ...d.graph, [key]: value } }));
 
   const browseCloneRoot = async () => {
     const dir = await attempt(() => api.chooseDirectory());
     if (dir) set('cloneRoot', dir);
   };
 
-  const limit = (value: string, fallback: number) => Math.max(10, Math.min(200, Number.parseInt(value, 10) || fallback));
+  const limit = (value: string, fallback: number, min = 10, max = 200) =>
+    Math.max(min, Math.min(max, Number.parseInt(value, 10) || fallback));
 
   return (
     <Page narrow>
@@ -138,6 +141,21 @@ export function Settings() {
             Warn about long body lines
           </Checkbox>
         </div>
+      </Card>
+
+      <SectionTitle>Commit graph</SectionTitle>
+      <Card>
+        <Field
+          label="Maximum visible lanes"
+          hint="Branches beyond this count share a single line in the history graph instead of their own."
+        >
+          <input
+            type="number"
+            className={inputClass}
+            value={draft.graph.maxVisibleLanes}
+            onChange={(e) => setGraph('maxVisibleLanes', limit(e.target.value, draft.graph.maxVisibleLanes, 4, 40))}
+          />
+        </Field>
       </Card>
     </Page>
   );

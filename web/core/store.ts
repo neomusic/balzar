@@ -1,4 +1,4 @@
-import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../config';
+import { EDITOR_DEFAULTS, GIT_DEFAULTS, GRAPH_DEFAULTS } from '../config';
 import type { Account, Identity, Project, Settings } from '../shared/model';
 import { native } from './native';
 import { defaultOnePasswordAgentPath } from './onepassword';
@@ -24,13 +24,20 @@ function defaults(): StoreData {
       cloneRoot: joinPath(platform().home, 'Projects'),
       git: { ...GIT_DEFAULTS },
       editor: { ...EDITOR_DEFAULTS },
+      graph: { ...GRAPH_DEFAULTS },
       globalIdentityImported: false,
     },
   };
 }
 
 function mergeSettings(base: Settings, stored: Partial<Settings> | undefined): Settings {
-  return { ...base, ...stored, git: { ...base.git, ...stored?.git }, editor: { ...base.editor, ...stored?.editor } };
+  return {
+    ...base,
+    ...stored,
+    git: { ...base.git, ...stored?.git },
+    editor: { ...base.editor, ...stored?.editor },
+    graph: { ...base.graph, ...stored?.graph },
+  };
 }
 
 const secretKey = (accountId: string): string => `account:${accountId}`;
