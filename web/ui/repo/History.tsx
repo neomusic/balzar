@@ -166,15 +166,16 @@ export function History({ project, refName, version }: { project: Project; refNa
     list.length > 0,
   );
 
-  if (commits === null) return <Empty icon="history" title="Loading history…" />;
-  if (commits.length === 0) return <Empty icon="history" title="No commits yet" />;
+  if (commits === null && !isSearching) return <Empty icon="history" title="Loading history…" />;
+  if (!isSearching && commits !== null && commits.length === 0) return <Empty icon="history" title="No commits yet" />;
 
   return (
     <Split>
       <Pane>
         <PaneHeader>
-          {refName ?? 'All branches'} <Badge>{commits.length}</Badge>
-          {hiddenLanes > 0 && (
+          <span className="shrink-0">{refName ?? 'All branches'}</span>
+          <Badge>{commits?.length ?? 0}</Badge>
+          {!isSearching && hiddenLanes > 0 && (
             <Badge
               tone="neutral"
               title={`${hiddenLanes} branch lines beyond the configured limit share one line in the graph. Adjust it in Settings.`}
@@ -182,32 +183,109 @@ export function History({ project, refName, version }: { project: Project; refNa
               +{hiddenLanes} more lines
             </Badge>
           )}
+          <input
+            className={`${inputClass} ml-auto max-w-[200px]`}
+            placeholder="Search commit messages…"
+            value={criteria.message ?? ''}
+            onChange={(e) => setCriterion('message', e.target.value || undefined)}
+          />
+          <Button small variant={showAdvanced ? 'primary' : 'default'} onClick={() => setShowAdvanced((v) => !v)}>
+            Filters
+          </Button>
         </PaneHeader>
-        <PaneScroll>
-          <div className="relative">
-            {selectedIndex >= 0 && (
-              <div
-                className="pointer-events-none absolute inset-x-0 bg-accent-soft"
-                style={{ top: selectedIndex * ROW_H, height: ROW_H }}
+        {showAdvanced && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
+            <input
+              className={`${inputClass} max-w-[160px]`}
+              placeholder="Author"
+              value={criteria.author ?? ''}
+              onChange={(e) => setCriterion('author', e.target.value || undefined)}
+            />
+            <input
+              className={`${inputClass} max-w-[120px] font-mono`}
+              placeholder="Hash"
+              value={criteria.hash ?? ''}
+              onChange={(e) => setCriterion('hash', e.target.value || undefined)}
+            />
+            <input
+              type="date"
+              className={`${inputClass} max-w-[150px]`}
+              value={criteria.dateFrom ?? ''}
+              onChange={(e) => setCriterion('dateFrom', e.target.value || undefined)}
+            />
+            <input
+              type="date"
+              className={`${inputClass} max-w-[150px]`}
+              value={criteria.dateTo ?? ''}
+              onChange={(e) => setCriterion('dateTo', e.target.value || undefined)}
+            />
+            <Select
+              className="max-w-[180px]"
+              value={criteria.ref ?? ''}
+              onChange={(e) => setCriterion('ref', e.target.value || undefined)}
+            >
+              <option value="">All branches</option>
+              {(overview?.branches ?? []).map((b) => (
+                <option key={b.name} value={b.name}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+            {dateRangeInvalid && <span className="text-xs text-danger">From date must be before the to date.</span>}
+          </div>
+        )}
+        {isSearching ? (
+          <PaneScroll>
+            <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2 text-xs text-muted">
+              <span>
+                {search === null
+                  ? 'Searching…'
+                  : search.truncated
+                    ? `Showing the first ${search.commits.length} matches — narrow your search to see the rest.`
+                    : `Search results — ${search.commits.length} commit${search.commits.length === 1 ? '' : 's'}`}
+              </span>
+              <Button small variant="ghost" onClick={() => setCriteria({})}>
+                Clear search
+              </Button>
+            </div>
+            {(search?.commits ?? []).map((c) => (
+              <CommitRow
+                key={c.hash}
+                commit={c}
+                selected={selected?.hash === c.hash}
+                height={ROW_H}
+                onSelect={() => setSelected(c)}
+                onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
               />
-            )}
-            <div className="flex">
-              <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} maxVisibleLanes={maxVisibleLanes} />
-              <div className="min-w-0 flex-1">
-                {list.map((c) => (
-                  <CommitRow
-                    key={c.hash}
-                    commit={c}
-                    selected={selected?.hash === c.hash}
-                    height={ROW_H}
-                    onSelect={() => setSelected(c)}
-                    onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
-                  />
-                ))}
+            ))}
+          </PaneScroll>
+        ) : (
+          <PaneScroll>
+            <div className="relative">
+              {selectedIndex >= 0 && (
+                <div
+                  className="pointer-events-none absolute inset-x-0 bg-accent-soft"
+                  style={{ top: selectedIndex * ROW_H, height: ROW_H }}
+                />
+              )}
+              <div className="flex">
+                <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} maxVisibleLanes={maxVisibleLanes} />
+                <div className="min-w-0 flex-1">
+                  {list.map((c) => (
+                    <CommitRow
+                      key={c.hash}
+                      commit={c}
+                      selected={selected?.hash === c.hash}
+                      height={ROW_H}
+                      onSelect={() => setSelected(c)}
+                      onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        </PaneScroll>
+          </PaneScroll>
+        )}
       </Pane>
       <Pane>
         {selected && selectedRow && (
