@@ -219,11 +219,7 @@ export function History({ project, refName, version }: { project: Project; refNa
               value={criteria.dateTo ?? ''}
               onChange={(e) => setCriterion('dateTo', e.target.value || undefined)}
             />
-            <Select
-              className="max-w-[180px]"
-              value={criteria.ref ?? ''}
-              onChange={(e) => setCriterion('ref', e.target.value || undefined)}
-            >
+            <Select className="max-w-[180px]" value={criteria.ref ?? ''} onChange={(e) => setCriterion('ref', e.target.value || undefined)}>
               <option value="">All branches</option>
               {(overview?.branches ?? []).map((b) => (
                 <option key={b.name} value={b.name}>
@@ -288,7 +284,7 @@ export function History({ project, refName, version }: { project: Project; refNa
         )}
       </Pane>
       <Pane>
-        {selected && selectedRow && (
+        {selected && (
           <CommitInspector
             projectId={project.id}
             commit={selected}
