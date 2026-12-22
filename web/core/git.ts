@@ -280,20 +280,41 @@ export const readHistory = async (ctx: GitContext, ref: string | undefined, limi
 export const SEARCH_LIMIT = 500;
 
 /**
+ * How deep the native git log call reaches before any hash/date post-filter
+ * runs. Must be well above SEARCH_LIMIT: when neither --author nor --grep
+ * narrows the query (a hash-only or date-only search), this is the only
+ * thing standing between "search the whole history" and "search the most
+ * recent 500 commits" — 500 was silently wrong for that case. 5000 isn't
+ * literally unbounded (a pathological multi-million-commit repo could still
+ * exceed it), but it comfortably covers the feature's own stated goal of
+ * finding a match 2,000 commits back, while still bounding worst-case git
+ * output for a reasonable process timeout.
+ */
+export const NATIVE_FETCH_CAP = 5000;
+
+/**
  * `--fixed-strings`/`--regexp-ignore-case` are always passed, inert when
  * neither `--author` nor `--grep` ends up present — simpler than
  * conditionally adding them per-flag.
  */
 export const searchHistoryArgs = (criteria: CommitSearchCriteria): string[] => {
   const format = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
-  const args = ['log', `--format=${format}`, `-n${SEARCH_LIMIT}`, '--date-order', '--fixed-strings', '--regexp-ignore-case'];
+  const args = ['log', `--format=${format}`, `-n${NATIVE_FETCH_CAP}`, '--date-order', '--fixed-strings', '--regexp-ignore-case'];
   if (criteria.author) args.push(`--author=${criteria.author}`);
   if (criteria.message) args.push(`--grep=${criteria.message}`);
   args.push(criteria.ref ?? '--all');
   return args;
 };
 
-export const isTruncatedResult = (rawCommits: readonly Commit[]): boolean => rawCommits.length >= SEARCH_LIMIT;
+/**
+ * True if either side of the pipeline may be hiding a match: the native git
+ * log call itself hit NATIVE_FETCH_CAP (git may have had more we never even
+ * fetched), or the post-filter result exceeds how many rows we display.
+ * Checking only the post-filter count would under-report truncation whenever
+ * a broad native fetch gets whittled down by a hash/date filter afterward.
+ */
+export const isTruncatedResult = (rawCommits: readonly Commit[], filteredCommits: readonly Commit[]): boolean =>
+  rawCommits.length >= NATIVE_FETCH_CAP || filteredCommits.length > SEARCH_LIMIT;
 
 /**
  * Hash and date can't be pushed into git log flags: git has no "hash starts
@@ -320,7 +341,8 @@ export const applySearchFilters = (commits: readonly Commit[], criteria: CommitS
 export const searchHistory = async (ctx: GitContext, criteria: CommitSearchCriteria): Promise<CommitSearchResult> => {
   const raw = await git(ctx, searchHistoryArgs(criteria), { allowFailure: true });
   const commits = parseLog(raw);
-  return { commits: applySearchFilters(commits, criteria), truncated: isTruncatedResult(commits) };
+  const filtered = applySearchFilters(commits, criteria);
+  return { commits: filtered.slice(0, SEARCH_LIMIT), truncated: isTruncatedResult(commits, filtered) };
 };
 
 /** Every local and remote-tracking branch whose history reaches this commit, not just the ones pointing at it exactly. */

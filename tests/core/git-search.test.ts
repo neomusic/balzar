@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { applySearchFilters, isTruncatedResult, searchHistoryArgs, SEARCH_LIMIT } from '../../web/core/git';
+import { applySearchFilters, isTruncatedResult, NATIVE_FETCH_CAP, searchHistoryArgs, SEARCH_LIMIT } from '../../web/core/git';
 import type { Commit } from '../../web/shared/model';
 
 const commit = (overrides: Partial<Commit>): Commit => ({
@@ -22,7 +22,7 @@ describe('searchHistoryArgs', () => {
     expect(args).toEqual([
       'log',
       `--format=${['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f')}%x1e`,
-      `-n${SEARCH_LIMIT}`,
+      `-n${NATIVE_FETCH_CAP}`,
       '--date-order',
       '--fixed-strings',
       '--regexp-ignore-case',
@@ -55,14 +55,20 @@ describe('searchHistoryArgs', () => {
 });
 
 describe('isTruncatedResult', () => {
-  test('is false below the cap', () => {
-    const commits = Array.from({ length: SEARCH_LIMIT - 1 }, () => commit({}));
-    expect(isTruncatedResult(commits)).toBe(false);
+  test('is false when neither the native fetch nor the display cap was hit', () => {
+    const raw = Array.from({ length: 10 }, () => commit({}));
+    expect(isTruncatedResult(raw, raw)).toBe(false);
   });
 
-  test('is true at exactly the cap', () => {
-    const commits = Array.from({ length: SEARCH_LIMIT }, () => commit({}));
-    expect(isTruncatedResult(commits)).toBe(true);
+  test('is true when the native fetch itself hit its cap, even if the filtered result is small', () => {
+    const raw = Array.from({ length: NATIVE_FETCH_CAP }, () => commit({}));
+    const filtered = raw.slice(0, 3);
+    expect(isTruncatedResult(raw, filtered)).toBe(true);
+  });
+
+  test('is true when the filtered result exceeds the display cap on its own', () => {
+    const raw = Array.from({ length: SEARCH_LIMIT + 10 }, () => commit({}));
+    expect(isTruncatedResult(raw, raw)).toBe(true);
   });
 });
 

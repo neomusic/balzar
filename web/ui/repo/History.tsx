@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Commit, CommitSearchCriteria, CommitSearchResult, Project } from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
@@ -100,6 +100,10 @@ export function History({ project, refName, version }: { project: Project; refNa
     setCriteria((c) => ({ ...c, [key]: value || undefined }));
   const isSearching = Object.values(criteria).some(Boolean);
   const dateRangeInvalid = Boolean(criteria.dateFrom && criteria.dateTo && criteria.dateFrom > criteria.dateTo);
+  const isSearchingRef = useRef(isSearching);
+  useEffect(() => {
+    isSearchingRef.current = isSearching;
+  }, [isSearching]);
 
   useEffect(() => {
     let live = true;
@@ -108,7 +112,7 @@ export function History({ project, refName, version }: { project: Project; refNa
       (list) => {
         if (!live) return;
         setCommits(list);
-        setSelected(list[0] ?? null);
+        if (!isSearchingRef.current) setSelected(list[0] ?? null);
       },
       (e: unknown) => notify('error', String(e)),
     );
@@ -234,11 +238,13 @@ export function History({ project, refName, version }: { project: Project; refNa
           <PaneScroll>
             <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2 text-xs text-muted">
               <span>
-                {search === null
-                  ? 'Searching…'
-                  : search.truncated
-                    ? `Showing the first ${search.commits.length} matches — narrow your search to see the rest.`
-                    : `Search results — ${search.commits.length} commit${search.commits.length === 1 ? '' : 's'}`}
+                {dateRangeInvalid
+                  ? 'From date must be before the to date.'
+                  : search === null
+                    ? 'Searching…'
+                    : search.truncated
+                      ? `Showing the first ${search.commits.length} matches — narrow your search to see the rest.`
+                      : `Search results — ${search.commits.length} commit${search.commits.length === 1 ? '' : 's'}`}
               </span>
               <Button small variant="ghost" onClick={() => setCriteria({})}>
                 Clear search
