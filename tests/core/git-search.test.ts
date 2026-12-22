@@ -70,6 +70,11 @@ describe('isTruncatedResult', () => {
     const raw = Array.from({ length: SEARCH_LIMIT + 10 }, () => commit({}));
     expect(isTruncatedResult(raw, raw)).toBe(true);
   });
+
+  test('is false when the filtered result is exactly at the display cap, not over it', () => {
+    const raw = Array.from({ length: SEARCH_LIMIT }, () => commit({}));
+    expect(isTruncatedResult(raw, raw)).toBe(false);
+  });
 });
 
 describe('applySearchFilters', () => {

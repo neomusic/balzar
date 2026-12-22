@@ -101,9 +101,7 @@ export function History({ project, refName, version }: { project: Project; refNa
   const isSearching = Object.values(criteria).some(Boolean);
   const dateRangeInvalid = Boolean(criteria.dateFrom && criteria.dateTo && criteria.dateFrom > criteria.dateTo);
   const isSearchingRef = useRef(isSearching);
-  useEffect(() => {
-    isSearchingRef.current = isSearching;
-  }, [isSearching]);
+  isSearchingRef.current = isSearching;
 
   useEffect(() => {
     let live = true;

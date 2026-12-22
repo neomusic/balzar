@@ -287,8 +287,8 @@ export const SEARCH_LIMIT = 500;
  * recent 500 commits" — 500 was silently wrong for that case. 5000 isn't
  * literally unbounded (a pathological multi-million-commit repo could still
  * exceed it), but it comfortably covers the feature's own stated goal of
- * finding a match 2,000 commits back, while still bounding worst-case git
- * output for a reasonable process timeout.
+ * finding a match 2,000 commits back, while still keeping worst-case git
+ * output bounded to a fixed row count rather than truly unlimited.
  */
 export const NATIVE_FETCH_CAP = 5000;
 
