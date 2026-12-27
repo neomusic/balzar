@@ -12,6 +12,7 @@ import { RepoDialogs } from './dialogs/RepoDialogs';
 import { History } from './History';
 import { FileHistory } from './FileHistory';
 import { EditHistory } from './EditHistory';
+import { LfsBanner } from './LfsBanner';
 import { MergeEditor } from './MergeEditor';
 import { OperationBanner } from './OperationBanner';
 import { ProjectSettings } from './ProjectSettings';
@@ -68,6 +69,7 @@ const RepoShell = () => {
         <Toolbar onBack={close} />
         <OperationBanner />
         <DetachedBanner />
+        <LfsBanner />
         <div className="grid min-h-0 flex-1 grid-cols-[236px_1fr]">
           <Sidebar />
           <main className="flex min-h-0 min-w-0 flex-col overflow-hidden">

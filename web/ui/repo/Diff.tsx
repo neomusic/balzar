@@ -4,6 +4,7 @@ import { cx } from '../cx';
 import { Icon } from '../icons';
 import { highlightLine, langForPath, type HighlightSpan, type SpanKind } from './diff/highlight';
 import { parseDiff, type DiffFile, type DiffHunk, type DiffLine, type DiffStatus } from '../../shared/diff/parseDiff';
+import { lfsChange, type LfsChange } from '../../shared/diff/lfsPointer';
 import { splitsByLine } from '../../shared/diff/selection';
 import { HunkActions, LineSelection, useLineMenu, useLineSelection, type LinePicker } from './diff/LineSelection';
 import { isPair, pairLines, wordDiff, type Span } from './diff/wordDiff';
@@ -174,9 +175,23 @@ const HunkView = ({ hunk, index, lang }: { hunk: DiffHunk; index: number; lang: 
   );
 };
 
+const UNITS = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+
+const formatSize = (bytes: number): string => {
+  const unit = bytes < 1000 ? 0 : Math.min(UNITS.length - 1, Math.floor(Math.log10(bytes) / 3));
+  return `${unit ? (bytes / 1000 ** unit).toFixed(1) : bytes} ${UNITS[unit]}`;
+};
+
+const describeLfs = ({ before, after }: LfsChange): string => {
+  const sizes = [before, after].flatMap((size) => (size === null ? [] : [formatSize(size)]));
+  return `File in Git LFS ${before === null ? 'added' : after === null ? 'deleted' : 'changed'} (${sizes.join(' → ')})`;
+};
+
 function FileDiffBody({ file }: { file: DiffFile }) {
   const lang = langForPath(file.path);
   if (file.binary) return <div className="p-6 text-center text-faint">Binary file differs</div>;
+  const lfs = lfsChange(file);
+  if (lfs) return <div className="p-6 text-center text-faint">{describeLfs(lfs)}</div>;
   return (
     <div className="pb-4">
       {file.hunks.map((hunk, i) => (
@@ -187,7 +202,7 @@ function FileDiffBody({ file }: { file: DiffFile }) {
 }
 
 function StatsLine({ file }: { file: DiffFile }) {
-  if (file.hunks.length === 0) return null;
+  if (file.hunks.length === 0 || lfsChange(file)) return null;
   const { insertions, deletions, chunks } = fileStats(file);
   return (
     <div className="px-3.5 py-1.5 text-xs text-faint">
@@ -210,7 +225,7 @@ export const FileDiff = ({ text, empty, picker }: { text: string; empty: string;
   return (
     <div className="pt-1.5">
       <StatsLine file={file} />
-      {picker && !truncated && splitsByLine(file) ? (
+      {picker && !truncated && splitsByLine(file) && !lfsChange(file) ? (
         <LineSelection file={file} picker={picker}>
           {body}
         </LineSelection>

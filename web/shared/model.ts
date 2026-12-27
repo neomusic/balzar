@@ -531,6 +531,9 @@ export interface Worktree {
 /** Why a worktree was left alone, if it was. */
 export type RemoveWorktreeResult = 'removed' | 'has-changes' | 'has-commits';
 
+/** `missing`: Git cannot find the command. `not-set-up`: it can, but the filters that use it are not configured. */
+export type LfsState = 'unused' | 'missing' | 'not-set-up' | 'ready';
+
 export interface RepoOverview {
   status: RepoStatus;
   branches: Branch[];
@@ -539,6 +542,7 @@ export interface RepoOverview {
   stashes: Stash[];
   worktrees: Worktree[];
   submodules: Submodule[];
+  lfs: LfsState;
   operation: OperationInProgress | null;
   undoable: UndoableAction | null;
 }

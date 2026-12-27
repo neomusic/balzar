@@ -23,6 +23,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
     stashes: [],
     worktrees: [],
     submodules: [],
+    lfs: 'unused',
     operation: null,
     undoable: null,
   },
@@ -310,6 +311,15 @@ export const repoActions: readonly Action<'repo'>[] = [
     },
   },
   updateAllSubmodules,
+  {
+    id: 'repo.pullLfs',
+    target: 'repo',
+    group: 'network',
+    label: () => 'Download LFS Files',
+    available: (_target, { overview: { lfs } }) =>
+      lfs === 'ready' || (lfs === 'unused' ? 'This repository does not use Git LFS' : 'Git LFS is not set up'),
+    run: (_target, ctx) => ctx.repo.network('Download LFS files', () => ctx.api.pullLfs(ctx.facts.project.id)),
+  },
   openRepository,
   {
     id: 'repo.reveal',

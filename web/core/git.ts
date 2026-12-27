@@ -267,7 +267,7 @@ export const parseStashes = (raw: string): Stash[] =>
 export const readOverview = async (
   ctx: GitContext,
   gitDir: string,
-): Promise<Omit<RepoOverview, 'undoable' | 'worktrees' | 'submodules'>> => {
+): Promise<Omit<RepoOverview, 'undoable' | 'worktrees' | 'submodules' | 'lfs'>> => {
   const [status, branches, remotes, tags, stashes, remoteConfig, operation] = await Promise.all([
     git(ctx, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
     git(ctx, [

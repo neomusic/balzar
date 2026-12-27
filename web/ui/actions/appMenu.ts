@@ -155,6 +155,7 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.push' },
       { kind: 'action', id: 'repo.branch.push' },
       { kind: 'action', id: 'repo.updateSubmodules' },
+      { kind: 'action', id: 'repo.pullLfs' },
       { kind: 'separator' },
       { kind: 'action', id: 'repo.stash' },
       { kind: 'action', id: 'repo.savePatch' },

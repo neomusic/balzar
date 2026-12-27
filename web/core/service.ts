@@ -13,6 +13,7 @@ import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
+import { readLfsState } from './lfs';
 import { readSubmodules, updateSubmodulesArgs } from './submodules';
 import { addWorktreeArgs, listWorktrees, lockWorktree, removeWorktree } from './worktrees';
 import { readMergeFile, saveMergeFile } from './mergeFile';
@@ -358,12 +359,20 @@ export const createService = (store: Store): BalzarApi => {
       await store.upsertProject({ ...project, lastOpenedAt: new Date().toISOString() });
       if (store.settings.lastOpenedProjectId !== projectId) await store.updateSettings({ lastOpenedProjectId: projectId });
       try {
-        const [overview, worktrees] = await Promise.all([
-          readOverview(repoCtx(projectId), await gitDirFor(projectId)),
+        const ctx = repoCtx(projectId);
+        const [overview, worktrees, lfs] = await Promise.all([
+          readOverview(ctx, await gitDirFor(projectId)),
           worktreesOf(projectId),
+          readLfsState(ctx),
         ]);
-        const submodules = await readSubmodules(repoCtx(projectId), overview.status.changes);
-        return { ...overview, worktrees, submodules, undoable: overview.operation ? null : journal.latest(projectId, overview.status) };
+        const submodules = await readSubmodules(ctx, overview.status.changes);
+        return {
+          ...overview,
+          worktrees,
+          submodules,
+          lfs,
+          undoable: overview.operation ? null : journal.latest(projectId, overview.status),
+        };
       } catch (e) {
         gitDirs.delete(projectId);
         throw e;
@@ -727,6 +736,14 @@ export const createService = (store: Store): BalzarApi => {
     },
 
     lockWorktree: (projectId, path, locked) => lockWorktree(repoCtx(projectId), path, locked),
+
+    setUpLfs: async (projectId) => {
+      const ctx = await networkCtx(projectId);
+      await git(ctx, ['lfs', 'install', '--local']);
+      return network('Download LFS files', ctx, ['lfs', 'pull']);
+    },
+
+    pullLfs: async (projectId) => network('Download LFS files', await networkCtx(projectId), ['lfs', 'pull']),
 
     updateSubmodules: async (projectId, paths) => {
       const ctx = await networkCtx(projectId);
