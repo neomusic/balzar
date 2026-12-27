@@ -57,6 +57,7 @@ const toAppMenuItem = (entry: AppMenuEntry, commandCtx: CommandContext): NativeI
       return {
         id: entry.id,
         text: action ? labelOf(action, EMPTY_REPO_FACTS) : entry.id,
+        accelerator: action?.accelerator,
         enabled: false,
         action: () => {
           const ctx = getLiveActionContext();
