@@ -22,6 +22,8 @@ export type Target =
   | { kind: 'wc-file'; change: FileChange; staged: boolean }
   /** Some changes of one file's diff; `hunk` when they are exactly a whole chunk. */
   | { kind: 'lines'; selection: LineSelection; staged: boolean; hunk: boolean }
+  /** `currentPath` is there when the file may have been renamed since. */
+  | { kind: 'commit-file'; hash: string; path: string; deleted: boolean; currentPath?: string }
   | { kind: 'stash'; stash: Stash }
   /** One branch dropped onto another. */
   | { kind: 'branch-pair'; source: string; into: string }

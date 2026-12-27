@@ -11,6 +11,7 @@ import { compare, compareCommits } from './compare';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
+import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
 import {
   applyAsChanges,
@@ -503,6 +504,17 @@ export const createService = (store: Store): BalzarApi => {
     compare: (projectId, request) => compare(repoCtx(projectId), request),
 
     compareCommits: (projectId, from, to) => compareCommits(repoCtx(projectId), from, to),
+
+    fileHistory: (projectId, path, query) => readFileHistory(repoCtx(projectId), path, query),
+
+    commitFileDiff: (projectId, hash, paths) => commitFileDiff(repoCtx(projectId), hash, paths),
+
+    blame: (projectId, path, rev, ignoreWhitespace) => readBlame(repoCtx(projectId), path, rev, ignoreWhitespace),
+
+    restoreFile: async (projectId, hash, from, to) => {
+      const ctx = repoCtx(projectId);
+      await journal.recordFiles(projectId, ctx, `Restore ${to}`, await restoreFile(ctx, await gitDirFor(projectId), hash, from, to));
+    },
 
     reflog: (projectId, ref) => readReflog(repoCtx(projectId), ref),
 

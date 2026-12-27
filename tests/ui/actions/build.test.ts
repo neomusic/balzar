@@ -265,6 +265,8 @@ describe('working copy file menu', () => {
       'file.stage',
       'file.discard',
       'file.stash',
+      'file.history',
+      'file.blame',
       'file.compare',
       'file.savePatch',
       'file.copyPatch',

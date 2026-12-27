@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { StatusDot } from '../components';
 import { cx } from '../cx';
 import { Icon } from '../icons';
@@ -113,6 +113,11 @@ function LineContent({
   );
 }
 
+/** One line of a file, coloured but with no diff around it. */
+export const SyntaxLine = ({ text, lang }: { text: string; lang: string | null }) => (
+  <LineContent text={text} lang={lang} wordSpans={null} lineType="context" />
+);
+
 const LineRow = ({ line, id, lang, wordSpans }: { line: DiffLine; id: string; lang: string | null; wordSpans?: Span[] }) => {
   const selection = useLineSelection();
   const pickable = selection !== null && line.type !== 'context';
@@ -217,7 +222,16 @@ export const FileDiff = ({ text, empty, picker }: { text: string; empty: string;
   );
 };
 
-export function CommitDiff({ text, empty }: { text: string; empty: string }) {
+export const CommitDiff = ({
+  text,
+  empty,
+  fileMenu,
+}: {
+  text: string;
+  empty: string;
+  /** What right-clicking the name of a file opens. */
+  fileMenu?: (file: DiffFile) => (event: MouseEvent) => void;
+}) => {
   const { text: capped, truncated } = capText(text);
   const files = parseDiff(capped);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -256,6 +270,7 @@ export function CommitDiff({ text, empty }: { text: string; empty: string }) {
             <div
               className="flex cursor-pointer items-center gap-2 px-3.5 py-2"
               onClick={() => setCollapsed((prev) => ({ ...prev, [file.path]: !isCollapsed }))}
+              onContextMenu={fileMenu?.(file)}
             >
               <span className={cx('text-faint transition-transform', !isCollapsed && 'rotate-90')}>
                 <Icon name="chevron" size={14} />
@@ -277,4 +292,4 @@ export function CommitDiff({ text, empty }: { text: string; empty: string }) {
       <Truncated count={truncated} />
     </div>
   );
-}
+};

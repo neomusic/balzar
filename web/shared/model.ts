@@ -435,6 +435,41 @@ export interface LineSelection {
   lines: string[];
 }
 
+/** A commit in the history of one file. */
+export interface FileCommit extends Commit {
+  /** What the file is called in this commit. */
+  path: string;
+  /** Its name before, in the commit that renamed it. */
+  previousPath?: string;
+  deleted: boolean;
+}
+
+export interface FileHistoryPage {
+  commits: FileCommit[];
+  hasMore: boolean;
+}
+
+export interface BlameCommit {
+  author: string;
+  date: string;
+  summary: string;
+  /** What the file was called there. */
+  path: string;
+  /** Where to look for whoever wrote these lines before; missing where the file was created. */
+  previous?: { hash: string; path: string };
+  uncommitted: boolean;
+}
+
+export interface BlameLine {
+  hash: string;
+  text: string;
+}
+
+export interface Blame {
+  commits: Record<string, BlameCommit>;
+  lines: BlameLine[];
+}
+
 export interface CompareRequest {
   from: string;
   /** Null for the working copy. */

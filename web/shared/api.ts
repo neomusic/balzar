@@ -2,6 +2,7 @@ import type {
   Account,
   AccountDraft,
   Activity,
+  Blame,
   CherryPickResult,
   Commit,
   CommitSearchCriteria,
@@ -12,6 +13,7 @@ import type {
   ConflictSide,
   DeleteBranchPreview,
   DirtyStrategy,
+  FileHistoryPage,
   ForcePushPreview,
   GitVersion,
   HistoryPage,
@@ -124,6 +126,13 @@ export interface BalzarApi {
   /** What it takes to go from one side to the other, as a diff. */
   compare(projectId: string, request: CompareRequest): Promise<string>;
   compareCommits(projectId: string, from: string, to: string): Promise<{ incoming: Commit[]; outgoing: Commit[] }>;
+  fileHistory(projectId: string, path: string, query: HistoryQuery): Promise<FileHistoryPage>;
+  /** What a commit did to one file; two paths if it renamed it. */
+  commitFileDiff(projectId: string, hash: string, paths: string[]): Promise<string>;
+  /** The file on disk when there is no `rev`. */
+  blame(projectId: string, path: string, rev: string | undefined, ignoreWhitespace: boolean): Promise<Blame>;
+  /** Overwrites `to` with what `from` held in that commit. */
+  restoreFile(projectId: string, hash: string, from: string, to: string): Promise<void>;
   reflog(projectId: string, ref: string): Promise<ReflogEntry[]>;
   /** Undoes the latest action made in Balzar and returns what it was. */
   undo(projectId: string): Promise<string>;

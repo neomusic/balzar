@@ -317,7 +317,15 @@ export function History({ project, refName, version }: { project: Project; refNa
               />
             )}
             <PaneScroll>
-              <CommitDiff text={diff} empty="No changes in this commit" />
+              <CommitDiff
+                text={diff}
+                empty="No changes in this commit"
+                fileMenu={
+                  selected
+                    ? (file) => openMenu({ kind: 'commit-file', hash: selected.hash, path: file.path, deleted: file.status === 'deleted' })
+                    : undefined
+                }
+              />
             </PaneScroll>
           </>
         )}

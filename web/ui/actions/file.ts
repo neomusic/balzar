@@ -2,7 +2,7 @@ import { copyText } from '../components';
 import { confirmAction } from '../confirm';
 import { conflictActions } from './conflict';
 import { savePatch } from './patch';
-import type { Action, ActionContext } from './types';
+import type { Action, ActionContext, TargetOf } from './types';
 
 const basename = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
@@ -19,6 +19,8 @@ const folderOf = (path: string): string | null => {
 
 const revealLabel = (os: 'windows' | 'macos' | 'linux'): string =>
   os === 'macos' ? 'Finder' : os === 'windows' ? 'Explorer' : 'file manager';
+
+const isCommitted = ({ change }: TargetOf<'wc-file'>): boolean => change.worktree !== 'untracked' && change.index !== 'added';
 
 const ignore = (ctx: ActionContext, rule: string, localOnly: boolean) =>
   ctx.repo.act(
@@ -74,6 +76,26 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     label: () => 'Stash this file',
     visible: (target) => !target.change.conflict,
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'stash', paths: [target.change.path] }),
+  },
+  {
+    id: 'file.history',
+    target: 'wc-file',
+    group: 'compare',
+    label: () => 'File history',
+    visible: isCommitted,
+    // A rename not committed yet is unknown to the log.
+    run: ({ change }, ctx) => ctx.repo.setView({ kind: 'file-history', path: change.origPath ?? change.path }),
+  },
+  {
+    id: 'file.blame',
+    target: 'wc-file',
+    group: 'compare',
+    label: () => 'Blame',
+    visible: (target) => isCommitted(target) && !target.change.conflict,
+    run: ({ change }, ctx) => {
+      const gone = change.worktree === 'deleted' || change.index === 'deleted';
+      ctx.repo.setView({ kind: 'blame', path: change.path, rev: gone ? 'HEAD' : undefined });
+    },
   },
   {
     id: 'file.compare',
