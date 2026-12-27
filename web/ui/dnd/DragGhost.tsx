@@ -24,7 +24,7 @@ export const DragGhost = () => {
   if (!drag) return null;
 
   const { icon, text } = summaryOf(drag.payload);
-  const label = drag.intents[0]?.label;
+  const label = drag.intents.length > 1 ? 'Merge or rebase…' : drag.intents[0]?.label;
 
   return createPortal(
     <div

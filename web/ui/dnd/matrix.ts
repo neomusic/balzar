@@ -27,11 +27,11 @@ export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: 
   }
 
   if (payload.kind === 'branch' && target.kind === 'local-branch' && payload.name !== target.name) {
-    candidates.push({
-      actionId: 'branch-pair.merge',
-      target: { kind: 'branch-pair', source: payload.name, into: target.name },
-      label: `Merge ${payload.name} into ${target.name}`,
-    });
+    const pair = { kind: 'branch-pair' as const, source: payload.name, into: target.name };
+    candidates.push(
+      { actionId: 'branch-pair.merge', target: pair, label: `Merge ${payload.name} into ${target.name}` },
+      { actionId: 'branch-pair.rebase', target: pair, label: `Rebase ${target.name} onto ${payload.name}` },
+    );
   }
 
   if (payload.kind === 'tag' && target.kind === 'working-copy') {

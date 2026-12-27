@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { actionsFor } from '../actions/index';
+import { showContextMenu } from '../actions/native';
 import type { ActionContext } from '../actions/types';
 import { intentsFor } from './matrix';
 import type { DragPayload, DropIntent, DropTargetSpec } from './types';
@@ -35,7 +36,8 @@ export const useDrag = (): DragContextValue => {
 /**
  * Pointer-events drag & drop, shared by every draggable source and drop target in the repo view.
  * `ctx` is the same `ActionContext` the context menus run against — dropping with one intent runs
- * exactly the registry action that intent names, so there is no git logic in this file.
+ * exactly the registry action that intent names, so there is no git logic in this file; with several,
+ * a menu asks which.
  */
 export const DragProvider = ({ ctx, children }: { ctx: ActionContext | null; children: ReactNode }) => {
   const targets = useRef(new Map<string, { current: DropTargetSpec }>());
@@ -143,10 +145,23 @@ export const DragProvider = ({ ctx, children }: { ctx: ActionContext | null; chi
         dragRef.current = null;
         setDrag(null);
         if (!run || !finished || !ctxRef.current) return;
-        const intent = finished.intents[0];
-        if (!intent) return;
-        const action = actionsFor(intent.target.kind)?.find((a) => a.id === intent.actionId);
-        void action?.run?.(intent.target, ctxRef.current);
+        const runIntent = (intent: DropIntent) => {
+          const action = actionsFor(intent.target.kind)?.find((a) => a.id === intent.actionId);
+          if (ctxRef.current) void action?.run?.(intent.target, ctxRef.current);
+        };
+        const [only, ...others] = finished.intents;
+        if (!only) return;
+        if (others.length === 0) return runIntent(only);
+        void showContextMenu(
+          finished.intents.map((intent) => ({
+            kind: 'item',
+            id: intent.actionId,
+            label: intent.label,
+            enabled: true,
+            run: () => runIntent(intent),
+          })),
+          { x: finished.x, y: finished.y },
+        );
       };
 
       const onUp = (event: PointerEvent) => {

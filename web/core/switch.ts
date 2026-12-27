@@ -2,9 +2,7 @@ import type { DirtyStrategy, SwitchPreview, SwitchTarget } from '../shared/model
 import { describeTarget } from '../shared/switchTarget';
 import { git, gitRaw, LOG_FORMAT, parseLog, parseStatus, type GitContext } from './git';
 import { assertIdle } from './operations';
-
-const resolve = async (ctx: GitContext, ref: string): Promise<string> =>
-  (await git(ctx, ['rev-parse', '--verify', '-q', ref], { allowFailure: true })).trim();
+import { resolveRef, verifyCommit } from './revisions';
 
 export const previewSwitch = async (ctx: GitContext): Promise<SwitchPreview> => {
   const status = parseStatus(await git(ctx, ['status', '--porcelain=v2', '--branch', '-z']));
@@ -23,18 +21,11 @@ export const previewSwitch = async (ctx: GitContext): Promise<SwitchPreview> => 
   };
 };
 
-/** `^{commit}` peels annotated tags. The dash check stands in for --end-of-options, which rev-parse mishandles before Git 2.30. */
-const verifyCommit = async (ctx: GitContext, rev: string): Promise<string> => {
-  const sha = rev.startsWith('-') ? '' : await resolve(ctx, `${rev}^{commit}`);
-  if (!sha) throw new Error(`"${rev}" is not a branch, tag or commit in this repository`);
-  return sha;
-};
-
 /** The trailing `--` keeps a branch from being read as a file of the same name. */
 const branchArgs = async (ctx: GitContext, name: string): Promise<string[]> => {
-  if (await resolve(ctx, `refs/heads/${name}`)) return ['checkout', name, '--'];
+  if (await resolveRef(ctx, `refs/heads/${name}`)) return ['checkout', name, '--'];
   const local = name.slice(name.indexOf('/') + 1);
-  if (await resolve(ctx, `refs/heads/${local}`)) return ['checkout', local, '--'];
+  if (await resolveRef(ctx, `refs/heads/${local}`)) return ['checkout', local, '--'];
   return ['checkout', '--track', `refs/remotes/${name}`];
 };
 
@@ -47,9 +38,9 @@ export const switchTo = async (ctx: GitContext, gitDir: string, target: SwitchTa
 
   let stash = '';
   if (strategy === 'stash') {
-    const before = await resolve(ctx, 'refs/stash');
+    const before = await resolveRef(ctx, 'refs/stash');
     await git(ctx, ['stash', 'push', '--include-untracked', '-m', `Balzar: before switching to ${describeTarget(target)}`]);
-    const after = await resolve(ctx, 'refs/stash');
+    const after = await resolveRef(ctx, 'refs/stash');
     if (after !== before) stash = after;
   }
 

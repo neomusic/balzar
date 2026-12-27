@@ -107,13 +107,18 @@ test('commits have no drop intent yet (cherry-pick waits on doc 08)', () => {
   expect(intentsFor({ kind: 'commits', commits: [commit()] }, { kind: 'local-branch', name: 'main', current: false }, facts())).toEqual([]);
 });
 
-test('a branch dropped on another local branch merges into it, and does nothing on itself', () => {
+test('a branch dropped on another local branch can merge into it or be its new base, and does nothing on itself', () => {
   const develop: DropTargetSpec = { kind: 'local-branch', name: 'develop', current: false };
   expect(intentsFor({ kind: 'branch', name: 'main', remote: false }, develop, facts())).toEqual([
     {
       actionId: 'branch-pair.merge',
       target: { kind: 'branch-pair', source: 'main', into: 'develop' },
       label: 'Merge main into develop',
+    },
+    {
+      actionId: 'branch-pair.rebase',
+      target: { kind: 'branch-pair', source: 'main', into: 'develop' },
+      label: 'Rebase develop onto main',
     },
   ]);
   expect(intentsFor({ kind: 'branch', name: 'develop', remote: false }, develop, facts())).toEqual([]);

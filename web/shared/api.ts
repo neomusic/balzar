@@ -15,6 +15,8 @@ import type {
   OnePasswordStatus,
   OperationOutcome,
   Project,
+  RebaseOptions,
+  RebasePreview,
   RemoteDraft,
   RemoteRepository,
   RepoIdentity,
@@ -68,6 +70,9 @@ export interface BalzarApi {
   previewMerge(projectId: string, source: string, into: string): Promise<MergePreview>;
   merge(projectId: string, source: string, options: MergeOptions): Promise<OperationOutcome>;
   fastForwardBranch(projectId: string, branch: string, source: string): Promise<void>;
+  previewRebase(projectId: string, onto: string, branch: string): Promise<RebasePreview>;
+  /** Rebases the current branch. */
+  rebase(projectId: string, onto: string, options: RebaseOptions): Promise<OperationOutcome>;
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;

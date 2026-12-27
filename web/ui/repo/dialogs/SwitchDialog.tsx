@@ -4,8 +4,7 @@ import { describeTarget } from '../../../shared/switchTarget';
 import { Button, Field, Modal, inputClass } from '../../components';
 import { useApp } from '../../context';
 import { useRepo, type RepoDialog } from '../RepoProvider';
-
-const MAX_ORPHANS_SHOWN = 5;
+import { CommitList } from './CommitList';
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -95,15 +94,9 @@ export const SwitchDialog = ({
             <p className="mt-0 mb-2 text-warning">
               {`${plural(orphaned.length, 'commit')} made here ${orphaned.length === 1 ? 'is' : 'are'} not on any branch and will be hard to find again.`}
             </p>
-            <ul className="m-0 mb-3 list-none p-0">
-              {orphaned.slice(0, MAX_ORPHANS_SHOWN).map((c) => (
-                <li key={c.hash} className="flex gap-2.5">
-                  <span className="font-mono text-xs text-faint">{c.shortHash}</span>
-                  <span className="truncate">{c.subject}</span>
-                </li>
-              ))}
-              {orphaned.length > MAX_ORPHANS_SHOWN && <li className="text-faint">{`and ${orphaned.length - MAX_ORPHANS_SHOWN} more`}</li>}
-            </ul>
+            <div className="mb-3">
+              <CommitList commits={orphaned} />
+            </div>
             <Field label="Keep them on a new branch" hint="Leave empty to switch without keeping them.">
               <input
                 className={`${inputClass} font-mono`}

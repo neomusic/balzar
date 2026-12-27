@@ -43,6 +43,12 @@ export const OperationBanner = () => {
     await act(() => api.abortOperation(project.id), `${label} aborted`);
   };
 
+  const skip = async () => {
+    const step = operation.incoming ? `commit ${operation.incoming.slice(0, 7)}` : 'this step';
+    if (!(await confirmAction(`Skipping leaves ${step} out of the result.`, 'Skip this step', 'Skip'))) return;
+    await operate(label, () => api.skipOperationStep(project.id));
+  };
+
   return (
     <div className="flex items-center gap-2.5 border-b border-line bg-warning/10 px-3.5 py-2 text-[12.5px]">
       <span className="font-medium text-warning">{label}</span>
@@ -51,7 +57,7 @@ export const OperationBanner = () => {
       <span className="flex-1" />
       {busy && <Spinner />}
       {SKIPPABLE.includes(operation.kind) && (
-        <Button small disabled={busy} onClick={() => operate(label, () => api.skipOperationStep(project.id))}>
+        <Button small disabled={busy} onClick={skip}>
           Skip
         </Button>
       )}

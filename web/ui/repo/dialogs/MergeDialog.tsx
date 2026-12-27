@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { MergePreview, MergeStrategy } from '../../../shared/model';
 import { Button, Checkbox, Field, Modal, Segmented, inputClass } from '../../components';
 import { useApp } from '../../context';
 import { cx } from '../../cx';
 import { RefInput } from '../RefInput';
 import { useRepo } from '../RepoProvider';
+import { usePreview } from './usePreview';
 
-const PREVIEW_DELAY_MS = 150;
 const MAX_PATHS_SHOWN = 6;
 
 const STRATEGIES: readonly { value: MergeStrategy; label: string }[] = [
@@ -53,8 +53,6 @@ export const MergeDialog = ({ source: initial, into, onClose }: { source: string
   const { api, busy, notify } = useApp();
   const { project, overview, act, operate, requestSwitch, setView } = useRepo();
   const [source, setSource] = useState(initial);
-  const [preview, setPreview] = useState<MergePreview | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [strategy, setStrategy] = useState<MergeStrategy>('default');
   const [message, setMessage] = useState('');
   const [allowUnrelated, setAllowUnrelated] = useState(false);
@@ -65,23 +63,7 @@ export const MergeDialog = ({ source: initial, into, onClose }: { source: string
   const elsewhere = into !== current;
   const name = source.trim();
 
-  useEffect(() => {
-    setPreview(null);
-    setError(null);
-    if (!name) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      api.previewMerge(project.id, name, into).then(
-        (result) => live && setPreview(result),
-        (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
-      );
-    }, PREVIEW_DELAY_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [api, project.id, name, into]);
-
+  const { preview, error } = usePreview(name ? () => api.previewMerge(project.id, name, into) : null, `${name}\n${into}`);
   const relation = preview?.relation;
   const needsCheckout = elsewhere && relation !== undefined && relation !== 'fast-forward' && relation !== 'up-to-date';
   const cannotFastForward = strategy === 'ff-only' && relation !== undefined && relation !== 'fast-forward';

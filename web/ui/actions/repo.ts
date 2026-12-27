@@ -108,6 +108,17 @@ export const repoActions: readonly Action<'repo'>[] = [
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: '', into: ctx.facts.currentBranch! }),
   },
   {
+    id: 'repo.rebase',
+    target: 'repo',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    accelerator: 'CmdOrCtrl+Shift+R',
+    label: () => 'Rebase',
+    available: onBranch,
+    run: (_target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: '', branch: ctx.facts.currentBranch! }),
+  },
+  {
     id: 'repo.createBranch',
     target: 'repo',
     group: 'branch',

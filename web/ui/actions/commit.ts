@@ -54,6 +54,17 @@ export const commitActions: readonly Action<'commits'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: target.commits[0]!.shortHash, into: ctx.facts.currentBranch! }),
   },
   {
+    id: 'commit.rebase',
+    target: 'commits',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Rebase ${facts.currentBranch ?? 'the current branch'} onto this`,
+    visible: (target, facts) => target.commits.length === 1 && target.commits[0]!.hash !== facts.overview.status.head,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.commits[0]!.shortHash, branch: ctx.facts.currentBranch! }),
+  },
+  {
     id: 'commit.copy',
     target: 'commits',
     group: 'copy',

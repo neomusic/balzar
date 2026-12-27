@@ -1,5 +1,6 @@
 import type { MergeOptions, MergePreview } from '../shared/model';
 import { git, gitRaw, type GitContext } from './git';
+import { isAncestor, verifyCommit } from './revisions';
 
 export const mergeArgs = (source: string, options: MergeOptions): string[] => {
   const message = options.message.trim();
@@ -17,7 +18,7 @@ export const mergeArgs = (source: string, options: MergeOptions): string[] => {
 };
 
 /** `merge-tree --write-tree` does the real merge in memory: 0 is clean, 1 conflicts. Git before 2.38 rejects the flag. */
-const predictConflicts = async (ctx: GitContext, into: string, source: string): Promise<string[] | null> => {
+export const predictConflicts = async (ctx: GitContext, into: string, source: string): Promise<string[] | null> => {
   const result = await gitRaw(ctx, ['merge-tree', '--write-tree', '--name-only', '--no-messages', into, source]);
   if (result.code === 0) return [];
   if (result.code !== 1) return null;
@@ -34,10 +35,7 @@ const describeSource = async (ctx: GitContext, source: string): Promise<string> 
 };
 
 export const previewMerge = async (ctx: GitContext, source: string, into: string): Promise<MergePreview> => {
-  const known = !source.startsWith('-') && (await gitRaw(ctx, ['rev-parse', '--verify', '-q', `${source}^{commit}`])).code === 0;
-  if (!known) throw new Error(`"${source}" is not a branch, tag or commit in this repository`);
-
-  const isAncestor = async (a: string, b: string) => (await gitRaw(ctx, ['merge-base', '--is-ancestor', a, b])).code === 0;
+  await verifyCommit(ctx, source);
   const [base, count, configured, name] = await Promise.all([
     git(ctx, ['merge-base', into, source], { allowFailure: true }),
     git(ctx, ['rev-list', '--count', `${into}..${source}`]),
@@ -52,8 +50,8 @@ export const previewMerge = async (ctx: GitContext, source: string, into: string
   };
 
   if (!base.trim()) return { ...common, relation: 'unrelated', conflicts: null };
-  if (await isAncestor(source, into)) return { ...common, relation: 'up-to-date', conflicts: [] };
-  if (await isAncestor(into, source)) return { ...common, relation: 'fast-forward', conflicts: [] };
+  if (await isAncestor(ctx, source, into)) return { ...common, relation: 'up-to-date', conflicts: [] };
+  if (await isAncestor(ctx, into, source)) return { ...common, relation: 'fast-forward', conflicts: [] };
   return { ...common, relation: 'diverged', conflicts: await predictConflicts(ctx, into, source) };
 };
 

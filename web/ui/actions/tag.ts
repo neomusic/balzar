@@ -22,6 +22,16 @@ export const tagActions: readonly Action<'tag'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: target.name, into: ctx.facts.currentBranch! }),
   },
   {
+    id: 'tag.rebase',
+    target: 'tag',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Rebase ${facts.currentBranch ?? 'the current branch'} onto this`,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.name, branch: ctx.facts.currentBranch! }),
+  },
+  {
     id: 'tag.copyName',
     target: 'tag',
     group: 'copy',

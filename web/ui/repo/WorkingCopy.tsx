@@ -37,12 +37,13 @@ const STATUS: Record<ChangeKind, { letter: string; className: string }> = {
   conflicted: { letter: '!', className: 'bg-danger/15 text-danger' },
 };
 
-/** Operations whose current step is closed by a commit, and what that commit is called. */
+/** Operations whose current step is closed from the commit area, and what the button says then. */
 const CONCLUDE: Partial<Record<OperationKind, string>> = {
   merge: 'Conclude merge',
   squash: 'Commit squash',
   'cherry-pick': 'Commit cherry-pick',
   revert: 'Commit revert',
+  rebase: 'Continue rebase',
 };
 
 /** The message Git prepared, without the "# Conflicts:" hints it would strip itself. */
@@ -145,6 +146,7 @@ export function WorkingCopy({
   const { overview, operate } = useRepo();
   const operation = overview?.operation;
   const conclude = operation ? CONCLUDE[operation.kind] : undefined;
+  const keepsMessage = operation?.kind === 'rebase';
   const { git, editor } = snapshot.settings;
   const [selection, setSelection] = useState<Selection | null>(null);
   const [diff, setDiff] = useState('');
@@ -358,7 +360,9 @@ export function WorkingCopy({
             <span className="truncate">{author}</span>
           </div>
           <textarea
-            className={`${inputClass} min-h-[70px] resize-y`}
+            className={cx(inputClass, 'min-h-[70px] resize-y read-only:text-muted')}
+            readOnly={keepsMessage}
+            title={keepsMessage ? 'A rebased commit keeps its message' : undefined}
             placeholder="Commit message"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -375,7 +379,7 @@ export function WorkingCopy({
             <Button
               variant="primary"
               icon="check"
-              disabled={busy || conflicts.length > 0 || (!message.trim() && !amend)}
+              disabled={busy || conflicts.length > 0 || (!message.trim() && !amend && !keepsMessage)}
               title={conflicts.length > 0 ? 'Resolve every conflict first' : undefined}
               onClick={commit}
             >

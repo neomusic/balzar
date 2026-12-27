@@ -21,6 +21,7 @@ export type View = { kind: 'changes' } | { kind: 'history'; ref?: string } | { k
 export type RepoDialog =
   | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean; then?: RepoDialog }
   | { kind: 'merge'; source: string; into: string }
+  | { kind: 'rebase'; onto: string; branch: string }
   | { kind: 'checkout' }
   | { kind: 'create-branch'; checkout: boolean };
 

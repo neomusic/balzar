@@ -199,6 +199,27 @@ export interface MergePreview {
   configuredFf: 'only' | 'never' | null;
 }
 
+export interface RebaseOptions {
+  autostash: boolean;
+  /** Move the other local branches that point inside the rebased range along with it. */
+  updateRefs: boolean;
+  /** Recreate merge commits instead of flattening them. */
+  rebaseMerges: boolean;
+}
+
+export interface RebasePreview {
+  relation: 'up-to-date' | 'fast-forward' | 'diverged';
+  /** Commits that will be rewritten, newest first; merges are only counted. */
+  commits: Commit[];
+  merges: number;
+  /** How many are already on a remote: rewriting those calls for a force push. */
+  published: number;
+  /** An estimate, since commits are replayed one by one; null when Git cannot tell. */
+  conflicts: string[] | null;
+  /** Local branches inside the range; empty when Git is too old to move them. */
+  stackedBranches: string[];
+}
+
 export interface GitVersion {
   major: number;
   minor: number;

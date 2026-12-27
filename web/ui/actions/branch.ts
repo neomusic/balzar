@@ -34,6 +34,17 @@ export const branchActions: readonly Action<'branch'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: target.branch.name, into: ctx.facts.currentBranch! }),
   },
   {
+    id: 'branch.rebase',
+    target: 'branch',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Rebase ${facts.currentBranch ?? 'the current branch'} onto this`,
+    visible: (target) => !target.branch.current,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.branch.name, branch: ctx.facts.currentBranch! }),
+  },
+  {
     id: 'branch.delete',
     target: 'branch',
     group: 'manage',

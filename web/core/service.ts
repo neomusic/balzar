@@ -1,9 +1,9 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type { BalzarApi } from '../shared/api';
-import type { Account, GitVersion, Identity, OperationInProgress, Project } from '../shared/model';
+import type { Account, GitVersion, Identity, OperationInProgress, OperationOutcome, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
-import { parseGitVersion } from './capabilities';
+import { atLeast, parseGitVersion } from './capabilities';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
 import {
@@ -31,6 +31,7 @@ import { fastForwardBranch, mergeArgs, previewMerge } from './merge';
 import { assertIdle, continueOperation, runStateful } from './operations';
 import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
+import { previewRebase, rebaseArgs } from './rebase';
 import { parseOperation } from './repoState';
 import { Store } from './store';
 import { previewSwitch, switchTo } from './switch';
@@ -108,6 +109,24 @@ export const createService = (store: Store): BalzarApi => {
   };
 
   const gitVersions = new Map<string, GitVersion | null>();
+
+  const gitVersion = async (): Promise<GitVersion | null> => {
+    const gitPath = store.settings.gitPath;
+    if (!gitVersions.has(gitPath)) {
+      gitVersions.set(gitPath, parseGitVersion(await readGitVersion(baseCtx(platform().home)).catch(() => '')));
+    }
+    return gitVersions.get(gitPath) ?? null;
+  };
+
+  /** For commands that write commits and may stop half-way: refuses to start on top of another one. */
+  const startOperation = async (projectId: string, args: readonly string[]): Promise<OperationOutcome> => {
+    const gitDir = await gitDirFor(projectId);
+    await assertIdle(gitDir);
+    const ctx = await commitCtx(projectId);
+    return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
+  };
+
+  const supportsUpdateRefs = async () => atLeast(await gitVersion(), 2, 38);
 
   const operationFor = async (projectId: string): Promise<{ gitDir: string; operation: OperationInProgress }> => {
     const gitDir = await gitDirFor(projectId);
@@ -240,13 +259,7 @@ export const createService = (store: Store): BalzarApi => {
       return store.updateSettings(patch);
     },
 
-    gitVersion: async () => {
-      const gitPath = store.settings.gitPath;
-      if (!gitVersions.has(gitPath)) {
-        gitVersions.set(gitPath, parseGitVersion(await readGitVersion(baseCtx(platform().home)).catch(() => '')));
-      }
-      return gitVersions.get(gitPath) ?? null;
-    },
+    gitVersion,
 
     overview: async (projectId) => {
       const project = store.project(projectId);
@@ -310,15 +323,13 @@ export const createService = (store: Store): BalzarApi => {
 
     previewMerge: (projectId, source, into) => previewMerge(repoCtx(projectId), source, into),
 
-    merge: async (projectId, source, options) => {
-      const gitDir = await gitDirFor(projectId);
-      await assertIdle(gitDir);
-      const ctx = await commitCtx(projectId);
-      const args = mergeArgs(source, options);
-      return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
-    },
+    merge: (projectId, source, options) => startOperation(projectId, mergeArgs(source, options)),
 
     fastForwardBranch: (projectId, branch, source) => fastForwardBranch(repoCtx(projectId), branch, source),
+
+    previewRebase: async (projectId, onto, branch) => previewRebase(repoCtx(projectId), onto, branch, await supportsUpdateRefs()),
+
+    rebase: async (projectId, onto, options) => startOperation(projectId, rebaseArgs(onto, options, await supportsUpdateRefs())),
 
     createBranch: async (projectId, name, checkout) => {
       await git(repoCtx(projectId), checkout ? ['checkout', '-b', name] : ['branch', name]);
