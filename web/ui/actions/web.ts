@@ -1,5 +1,5 @@
 import type { Branch, Remote } from '../../shared/model';
-import { providerLinks, type ProviderLinks } from '../../shared/providerLinks';
+import { canList, providerLinks, type ProviderLinks } from '../../shared/providerLinks';
 import { mainRemote } from './tag';
 import type { Action, ActionContext, RepoFacts, TargetOf } from './types';
 
@@ -102,4 +102,22 @@ export const openRepository: Action<'repo'> = {
   label: (_target: TargetOf<'repo'>, facts) => `Open on ${mainLinks(facts)?.provider ?? 'the Web'}`,
   available: (_target, facts) => mainLinks(facts) !== null || 'No remote on a provider Balzar knows. Add an account for its server',
   run: (_target, ctx) => ctx.api.openExternal(mainLinks(ctx.facts)!.repository),
+};
+
+/** The remote whose pull requests can be listed: that takes an account with a token on a provider that supports it. */
+export const requestsSource = (facts: RepoFacts): { remote: string; request: string } | null => {
+  const remote = mainRemote(facts.overview);
+  const links = mainLinks(facts);
+  const { account } = links ?? {};
+  if (!remote || !links || !account?.hasToken || !canList(account.provider)) return null;
+  return { remote, request: links.request };
+};
+
+export const viewRequests: Action<'repo'> = {
+  id: 'repo.viewRequests',
+  target: 'repo',
+  group: 'view',
+  label: (_target, facts) => (requestsSource(facts)?.request === 'merge request' ? 'Merge Requests' : 'Pull Requests'),
+  available: (_target, facts) => requestsSource(facts) !== null || 'Add a GitHub, GitLab or Gitea account for this remote first',
+  run: (_target, ctx) => ctx.repo.setView({ kind: 'pull-requests' }),
 };

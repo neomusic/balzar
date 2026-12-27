@@ -7,6 +7,8 @@ export interface ProviderLinks {
   /** What the provider calls a pull request. */
   request: string;
   repository: string;
+  /** The account its server was recognised by, if any. */
+  account?: Account;
   commit: (sha: string) => string;
   branch: (name: string) => string;
   file: (sha: string, path: string) => string;
@@ -59,9 +61,9 @@ const parseRemote = (url: string): RemoteAddress | null => {
 };
 
 /** Whoever serves `host`: one of the user's accounts, or a public service that needs none. */
-const serverFor = (host: string, accounts: readonly Account[]): { kind: ProviderKind; baseUrl: string } | null => {
+const serverFor = (host: string, accounts: readonly Account[]): { kind: ProviderKind; baseUrl: string; account?: Account } | null => {
   const account = accounts.find((a) => providerInfo(a.provider).family !== 'custom' && sshHostsFor(a.provider, a.baseUrl).includes(host));
-  if (account) return { kind: account.provider, baseUrl: account.baseUrl };
+  if (account) return { kind: account.provider, baseUrl: account.baseUrl, account };
   if (host.endsWith('.visualstudio.com') && !host.startsWith('vs-ssh.')) return { kind: 'azure-devops', baseUrl: `https://${host}` };
   const known = PROVIDERS.find((p) => p.defaultUrl && sshHostsFor(p.kind, p.defaultUrl).includes(host));
   return known ? { kind: known.kind, baseUrl: known.defaultUrl } : null;
@@ -99,7 +101,12 @@ export const providerLinks = (remoteUrl: string, accounts: readonly Account[]): 
   if (!server || !repository) return null;
 
   const { family } = providerInfo(server.kind);
-  const names = { provider: NAMES[family], request: family === 'gitlab' ? 'merge request' : 'pull request', repository };
+  const names = {
+    provider: NAMES[family],
+    request: family === 'gitlab' ? 'merge request' : 'pull request',
+    repository,
+    account: server.account,
+  };
   const query = encodeURIComponent;
   switch (family) {
     case 'github':
@@ -154,3 +161,10 @@ export const providerLinks = (remoteUrl: string, accounts: readonly Account[]): 
       return null;
   }
 };
+
+/** Whether Balzar can list the open pull requests of a provider. */
+export const canList = (kind: ProviderKind): boolean => ['github', 'gitlab', 'gitea'].includes(providerInfo(kind).family);
+
+/** "group/app", as the APIs of the listed families want it. */
+export const repositoryName = ({ repository, account }: ProviderLinks): string =>
+  decodeURIComponent(repository.slice((account?.baseUrl.replace(/\/+$/, '') ?? new URL(repository).origin).length + 1));

@@ -31,6 +31,7 @@ import type {
   PatchPreview,
   PickOptions,
   Project,
+  PullRequest,
   PushTo,
   RebaseOptions,
   RebasePreview,
@@ -194,6 +195,9 @@ export interface BalzarApi {
   saveRemote(projectId: string, draft: RemoteDraft): Promise<void>;
   removeRemote(projectId: string, name: string): Promise<void>;
   testConnection(projectId: string): Promise<string>;
+  pullRequests(projectId: string, remote: string): Promise<PullRequest[]>;
+  /** Downloads its commits, and resolves to the branch to check out. */
+  fetchPullRequest(projectId: string, remote: string, request: PullRequest): Promise<string>;
   /** Checks out a branch in a new folder, creating it first when there is a `start`. */
   addWorktree(projectId: string, path: string, branch: string, start?: string): Promise<void>;
   /** Unless forced, does nothing if something in there exists nowhere else. */

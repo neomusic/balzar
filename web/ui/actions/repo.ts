@@ -5,7 +5,7 @@ import { onBranch } from './build';
 import { commitActions } from './commit';
 import { savePatch } from './patch';
 import { updateAllSubmodules } from './submodule';
-import { openRepository } from './web';
+import { openRepository, viewRequests } from './web';
 import type { Action, RepoFacts, TargetOf } from './types';
 
 const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict);
@@ -310,6 +310,7 @@ export const repoActions: readonly Action<'repo'>[] = [
       await ctx.repo.act(() => ctx.api.discard(ctx.facts.project.id, paths), 'Changes discarded');
     },
   },
+  viewRequests,
   updateAllSubmodules,
   {
     id: 'repo.pullLfs',

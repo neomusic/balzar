@@ -162,6 +162,7 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.applyPatch' },
       { kind: 'action', id: 'repo.viewReflog' },
       { kind: 'separator' },
+      { kind: 'action', id: 'repo.viewRequests' },
       { kind: 'action', id: 'repo.openWeb' },
     ],
   },

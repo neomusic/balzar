@@ -15,6 +15,7 @@ import { EditHistory } from './EditHistory';
 import { LfsBanner } from './LfsBanner';
 import { MergeEditor } from './MergeEditor';
 import { OperationBanner } from './OperationBanner';
+import { PullRequests } from './PullRequests';
 import { ProjectSettings } from './ProjectSettings';
 import { Reflog } from './Reflog';
 import { RepoProvider, useRepo } from './RepoProvider';
@@ -37,6 +38,7 @@ const Main = () => {
   if (view.kind === 'file-history') return <FileHistory key={JSON.stringify(view)} path={view.path} from={view.ref} />;
   if (view.kind === 'blame') return <BlameView key={JSON.stringify(view)} path={view.path} rev={view.rev} />;
   if (view.kind === 'merge-file') return <MergeEditor key={view.path} path={view.path} />;
+  if (view.kind === 'pull-requests') return <PullRequests />;
   if (view.kind === 'stash') return <StashView sha={view.sha} />;
   if (view.kind === 'compare') return <CompareView key={JSON.stringify(view)} from={view.from} to={view.to} path={view.path} />;
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;

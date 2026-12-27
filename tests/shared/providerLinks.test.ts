@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Account, ProviderKind } from '../../web/shared/model';
-import { providerLinks } from '../../web/shared/providerLinks';
+import { providerLinks, repositoryName } from '../../web/shared/providerLinks';
 
 const account = (provider: ProviderKind, baseUrl: string) => ({ provider, baseUrl }) as Account;
 const accounts = [
@@ -35,6 +35,13 @@ test('finds the repository page, whatever the remote looks like', () => {
     ['http://git.local:3000/ada/engine.git', 'http://git.local:3000/ada/engine'],
   ];
   for (const [remote, page] of pages) expect([remote, providerLinks(remote, accounts)?.repository]).toEqual([remote, page]);
+});
+
+test('names the repository the way an API wants it', () => {
+  const name = (remote: string) => repositoryName(providerLinks(remote, accounts)!);
+  expect(name('git@github.com:ada/engine.git')).toBe('ada/engine');
+  expect(name('https://example.org/gitlab/group/sub/engine.git')).toBe('group/sub/engine');
+  expect(name('http://git.local:3000/ada/engine.git')).toBe('ada/engine');
 });
 
 test('says nothing about servers it does not know, or that are not on the web', () => {

@@ -8,7 +8,7 @@ function request(url: string, headers: Record<string, string>, trustServer: bool
   return native.httpGet(url, { Accept: 'application/json', 'User-Agent': 'Balzar', ...headers }, trustServer);
 }
 
-async function getJson<T>(url: string, headers: Record<string, string>, trustServer: boolean): Promise<T> {
+export async function getJson<T>(url: string, headers: Record<string, string>, trustServer: boolean): Promise<T> {
   const res = await request(url, headers, trustServer);
   if (res.status === 401 || res.status === 403) throw new Error(`Authentication rejected by ${new URL(url).host} (${res.status})`);
   if (res.status >= 300 && res.status < 400) throw new Error(`Unexpected redirect from ${new URL(url).host}: check the server URL`);
@@ -47,7 +47,7 @@ export function apiBase(account: Pick<Account, 'provider' | 'baseUrl'>): string 
   }
 }
 
-function authHeaders(account: Account, token: string): Record<string, string> {
+export function authHeaders(account: Account, token: string): Record<string, string> {
   switch (providerInfo(account.provider).family) {
     case 'github':
       return { Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' };

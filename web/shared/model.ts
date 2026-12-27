@@ -505,6 +505,20 @@ export interface UndoableAction {
   label: string;
 }
 
+/** One that is open; GitLab calls it a merge request. */
+export interface PullRequest {
+  number: number;
+  title: string;
+  author: string;
+  draft: boolean;
+  source: string;
+  target: string;
+  /** The source branch is in another repository. */
+  fork: boolean;
+  url: string;
+  updatedAt: string;
+}
+
 /** A repository inside this one, which records the commit it should be at. */
 export interface Submodule {
   path: string;

@@ -13,6 +13,8 @@ import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
+import { listPullRequests, pullRequestCheckout } from './pullRequests';
+import { providerLinks, repositoryName } from '../shared/providerLinks';
 import { readLfsState } from './lfs';
 import { readSubmodules, updateSubmodulesArgs } from './submodules';
 import { addWorktreeArgs, listWorktrees, lockWorktree, removeWorktree } from './worktrees';
@@ -129,6 +131,16 @@ export const createService = (store: Store): BalzarApi => {
     // The project's account may belong to another host than this remote's.
     const account = (pinned && accountForUrl([pinned], remoteUrl)) ?? accountForUrl(store.accounts, remoteUrl) ?? pinned;
     return { ...ctx, env: await authEnv(identityFor(project), account) };
+  };
+
+  const hostedAt = async (projectId: string, remote: string): Promise<{ account: Account; repository: string }> => {
+    const url = (await git(repoCtx(projectId), ['remote', 'get-url', remote])).trim();
+    const { accountId } = store.project(projectId);
+    const pinned = accountId ? store.account(accountId) : undefined;
+    // The project's own account first, for those who have two on the same server.
+    const links = providerLinks(url, [...(pinned ? [pinned] : []), ...store.accounts]);
+    if (!links?.account) throw new Error(`There is no account for the server of ${remote}`);
+    return { account: links.account, repository: repositoryName(links) };
   };
 
   const activities = createActivities();
@@ -719,6 +731,19 @@ export const createService = (store: Store): BalzarApi => {
       const ctx = await commitCtx(projectId);
       const args = [operation.kind, '--skip'];
       return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
+    },
+
+    pullRequests: async (projectId, remote) => {
+      const { account, repository } = await hostedAt(projectId, remote);
+      return listPullRequests(account, (await store.token(account.id)) ?? '', repository);
+    },
+
+    fetchPullRequest: async (projectId, remote, request) => {
+      const { account } = await hostedAt(projectId, remote);
+      const ctx = await networkCtx(projectId, remote);
+      const { fetch, branch } = await pullRequestCheckout(ctx, remote, providerInfo(account.provider).family, request);
+      await network(`Fetch #${request.number}`, ctx, fetch);
+      return branch;
     },
 
     addWorktree: async (projectId, path, branch, start) => {

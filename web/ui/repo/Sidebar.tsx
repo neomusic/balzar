@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { applyStash } from '../actions/stash';
 import { useActionContext, useContextMenu } from '../actions/useContextMenu';
+import { requestsSource } from '../actions/web';
 import { Badge, inputClass } from '../components';
 import { cx } from '../cx';
 import type { DragPayload, DropTargetSpec } from '../dnd/types';
@@ -113,6 +114,7 @@ export const Sidebar = () => {
   const { project, overview, view, setView, requestSwitch, openFolder } = useRepo();
   const openMenu = useContextMenu();
   const ctx = useActionContext();
+  const requests = ctx && requestsSource(ctx.facts);
   const [typed, setFilter] = useState('');
   const [allTags, setAllTags] = useState(false);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -146,6 +148,14 @@ export const Sidebar = () => {
         active={view.kind === 'history' && !view.ref}
         onClick={() => setView({ kind: 'history' })}
       />
+      {requests && (
+        <SidebarItem
+          icon="globe"
+          label={requests.request === 'merge request' ? 'Merge requests' : 'Pull requests'}
+          active={view.kind === 'pull-requests'}
+          onClick={() => setView({ kind: 'pull-requests' })}
+        />
+      )}
       <SidebarItem
         icon="settings"
         label="Project configuration"
