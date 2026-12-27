@@ -246,8 +246,8 @@ export const parseStashes = (raw: string): Stash[] =>
     .split('\n')
     .filter(Boolean)
     .map((line) => {
-      const [ref = '', message = ''] = line.split(FIELD);
-      return { ref, message, index: Number(/\{(\d+)\}/.exec(ref)?.[1] ?? 0) };
+      const [ref = '', sha = '', date = '', message = ''] = line.split(FIELD);
+      return { ref, sha, date, message, index: Number(/\{(\d+)\}/.exec(ref)?.[1] ?? 0) };
     });
 
 export const readOverview = async (ctx: GitContext, gitDir: string): Promise<Omit<RepoOverview, 'undoable'>> => {
@@ -261,7 +261,7 @@ export const readOverview = async (ctx: GitContext, gitDir: string): Promise<Omi
     ]),
     git(ctx, ['remote', '-v']),
     git(ctx, ['tag', '--sort=-creatordate']),
-    git(ctx, ['stash', 'list', `--format=%gd${FIELD}%gs`], { allowFailure: true }),
+    git(ctx, ['stash', 'list', `--format=%gd${FIELD}%H${FIELD}%cI${FIELD}%gs`], { allowFailure: true }),
     readConfigEntries(ctx, REMOTE_URL_PATTERN),
     native.readGitState(gitDir).then(parseOperation),
   ]);

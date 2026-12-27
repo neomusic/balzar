@@ -65,6 +65,16 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     },
   },
   {
+    id: 'file.stash',
+    target: 'wc-file',
+    group: 'stage',
+    startsOperation: true,
+    opensDialog: true,
+    label: () => 'Stash this file',
+    visible: (target) => !target.change.conflict,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'stash', paths: [target.change.path] }),
+  },
+  {
     id: 'file.ignore',
     target: 'wc-file',
     group: 'ignore',

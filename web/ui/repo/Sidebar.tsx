@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { useContextMenu } from '../actions/useContextMenu';
+import { applyStash } from '../actions/stash';
+import { useActionContext, useContextMenu } from '../actions/useContextMenu';
 import { Badge } from '../components';
-import { useApp } from '../context';
 import { cx } from '../cx';
 import type { DragPayload, DropTargetSpec } from '../dnd/types';
 import { useDraggable } from '../dnd/useDraggable';
@@ -66,9 +66,9 @@ const SidebarItem = ({
 };
 
 export const Sidebar = () => {
-  const { api } = useApp();
-  const { project, overview, view, setView, act, requestSwitch } = useRepo();
+  const { overview, view, setView, requestSwitch } = useRepo();
   const openMenu = useContextMenu();
+  const ctx = useActionContext();
   const local = overview?.branches.filter((b) => !b.remote) ?? [];
   const remote = overview?.branches.filter((b) => b.remote) ?? [];
   const isRef = (ref: string) => view.kind === 'history' && view.ref === ref;
@@ -152,10 +152,12 @@ export const Sidebar = () => {
       {(overview?.stashes.length ?? 0) > 0 && <SidebarGroup>Stashes</SidebarGroup>}
       {overview?.stashes.map((s) => (
         <SidebarItem
-          key={s.ref}
+          key={s.sha}
           icon="archive"
           label={s.message}
-          onDoubleClick={() => act(() => api.stashApply(project.id, s.index), 'Stash applied')}
+          active={view.kind === 'stash' && view.sha === s.sha}
+          onClick={() => setView({ kind: 'stash', sha: s.sha })}
+          onDoubleClick={() => ctx && void applyStash(ctx, s)}
           onContextMenu={openMenu({ kind: 'stash', stash: s })}
           dragPayload={{ kind: 'stash', stash: s }}
         />

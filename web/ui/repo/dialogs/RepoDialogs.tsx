@@ -5,6 +5,8 @@ import { MergeDialog } from './MergeDialog';
 import { PickDialog } from './PickDialog';
 import { RebaseDialog } from './RebaseDialog';
 import { ResetDialog } from './ResetDialog';
+import { StashDialog } from './StashDialog';
+import { StashNameDialog } from './StashNameDialog';
 import { SwitchDialog } from './SwitchDialog';
 
 export const RepoDialogs = () => {
@@ -31,6 +33,10 @@ export const RepoDialogs = () => {
       );
     case 'reset':
       return <ResetDialog branch={dialog.branch} target={dialog.target} onClose={close} />;
+    case 'stash':
+      return <StashDialog paths={dialog.paths} onClose={close} />;
+    case 'stash-name':
+      return <StashNameDialog stash={dialog.stash} purpose={dialog.purpose} onClose={close} />;
     case 'checkout':
       return <CheckoutDialog onClose={close} />;
     case 'create-branch':

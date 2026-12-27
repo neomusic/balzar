@@ -329,8 +329,20 @@ export interface RemoteDraft {
 
 export interface Stash {
   index: number;
+  /** What identifies it: the index changes as stashes come and go. */
+  sha: string;
   ref: string;
   message: string;
+  date: string;
+}
+
+export interface StashOptions {
+  message: string;
+  includeUntracked: boolean;
+  /** Leave staged changes in the working copy as well. */
+  keepIndex: boolean;
+  /** Only these files. */
+  paths?: string[];
 }
 
 export interface ReflogEntry {

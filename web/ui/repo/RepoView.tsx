@@ -13,6 +13,7 @@ import { ProjectSettings } from './ProjectSettings';
 import { Reflog } from './Reflog';
 import { RepoProvider, useRepo } from './RepoProvider';
 import { Sidebar } from './Sidebar';
+import { StashView } from './StashView';
 import { Toolbar } from './Toolbar';
 import { WorkingCopy } from './WorkingCopy';
 
@@ -26,6 +27,7 @@ const Main = () => {
   }
   if (view.kind === 'history') return <History project={project} refName={view.ref} version={version} />;
   if (view.kind === 'reflog') return <Reflog refName={view.ref} />;
+  if (view.kind === 'stash') return <StashView sha={view.sha} />;
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;
 };
 

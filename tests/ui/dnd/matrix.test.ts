@@ -23,7 +23,7 @@ const fileChange = (patch: Partial<FileChange> = {}): FileChange => ({
   ...patch,
 });
 
-const stash: Stash = { index: 0, ref: 'stash@{0}', message: 'WIP on main' };
+const stash: Stash = { index: 0, sha: 'f'.repeat(40), date: '2026-01-01T00:00:00Z', ref: 'stash@{0}', message: 'WIP on main' };
 
 const facts = (overrides: Partial<RepoOverview> = {}, operation: RepoOverview['operation'] = null): RepoFacts => ({
   project,

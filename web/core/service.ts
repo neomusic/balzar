@@ -7,7 +7,7 @@ import { describeTarget } from '../shared/switchTarget';
 import { atLeast, parseGitVersion } from './capabilities';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
-import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
+import { fetchArgs, pullArgs, pushArgs } from './commands';
 import {
   absoluteGitDir,
   branchesContaining,
@@ -39,6 +39,7 @@ import { readReflog } from './reflog';
 import { parseOperation } from './repoState';
 import { previewReset } from './reset';
 import { verifyCommit } from './revisions';
+import { applyStash, branchFromStash, dropStash, renameStash, showStash, stashSaveArgs } from './stash';
 import { Store } from './store';
 import { previewSwitch, switchTo } from './switch';
 import { createUndoJournal } from './undo';
@@ -430,14 +431,25 @@ export const createService = (store: Store): BalzarApi => {
       return output.join('\n');
     },
 
-    stashSave: async (projectId, message) => {
-      const args = stashSaveArgs(store.settings.git, message);
-      await recorded(projectId, 'Stash changes', 'keep', () => git(repoCtx(projectId), args));
+    stashSave: async (projectId, options) => {
+      await recorded(projectId, 'Stash changes', 'keep', () => git(repoCtx(projectId), stashSaveArgs(options)));
     },
 
-    stashApply: async (projectId, index) => {
-      await git(repoCtx(projectId), stashApplyArgs(store.settings.git, index));
+    stashApply: async (projectId, sha, drop) => {
+      await assertIdle(await gitDirFor(projectId));
+      return applyStash(repoCtx(projectId), sha, drop);
     },
+
+    stashDrop: (projectId, sha) => recorded(projectId, 'Delete stash', 'keep', () => dropStash(repoCtx(projectId), sha)),
+
+    stashShow: async (projectId, sha) => showStash(repoCtx(projectId), sha, atLeast(await gitVersion(), 2, 32)),
+
+    stashBranch: async (projectId, sha, name) => {
+      await assertIdle(await gitDirFor(projectId));
+      await branchFromStash(repoCtx(projectId), sha, name);
+    },
+
+    stashRename: (projectId, sha, message) => renameStash(repoCtx(projectId), sha, message),
 
     repoIdentity: (projectId) => readRepoIdentity(repoCtx(projectId)),
 

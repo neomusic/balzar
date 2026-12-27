@@ -29,6 +29,7 @@ import type {
   ResetPreview,
   Settings,
   Snapshot,
+  StashOptions,
   SwitchPreview,
   SwitchTarget,
 } from './model';
@@ -98,8 +99,14 @@ export interface BalzarApi {
   /** A pull runs a merge or rebase under the hood, so it can stop on conflicts like any other operation. */
   pull(projectId: string): Promise<OperationOutcome>;
   push(projectId: string): Promise<string>;
-  stashSave(projectId: string, message: string): Promise<void>;
-  stashApply(projectId: string, index: number): Promise<void>;
+  stashSave(projectId: string, options: StashOptions): Promise<void>;
+  /** Resolves to the files in conflict; the stash is then kept whatever `drop` says. */
+  stashApply(projectId: string, sha: string, drop: boolean): Promise<string[]>;
+  stashDrop(projectId: string, sha: string): Promise<void>;
+  /** The changes a stash holds, as a diff. */
+  stashShow(projectId: string, sha: string): Promise<string>;
+  stashBranch(projectId: string, sha: string, name: string): Promise<void>;
+  stashRename(projectId: string, sha: string, message: string): Promise<void>;
   /** Closes the step in progress; `message` overrides the default for merge, squash, cherry-pick and revert. */
   continueOperation(projectId: string, message?: string): Promise<OperationOutcome>;
   conflictContext(projectId: string): Promise<ConflictContext>;

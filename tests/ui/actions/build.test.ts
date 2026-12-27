@@ -222,7 +222,15 @@ describe('repo menu', () => {
 describe('working copy file menu', () => {
   test('shows Stage, Discard and no Ignore for an unstaged tracked file', () => {
     const spec = run(fileActions, { kind: 'wc-file', change: fileChange({}), staged: false }, makeContext());
-    expect(idsOf(spec)).toEqual(['file.stage', 'file.discard', 'file.open', 'file.reveal', 'file.copyPath', 'file.copyRelativePath']);
+    expect(idsOf(spec)).toEqual([
+      'file.stage',
+      'file.discard',
+      'file.stash',
+      'file.open',
+      'file.reveal',
+      'file.copyPath',
+      'file.copyRelativePath',
+    ]);
   });
 
   test('shows only Unstage for a staged file', () => {
@@ -231,7 +239,7 @@ describe('working copy file menu', () => {
       { kind: 'wc-file', change: fileChange({ worktree: 'unmodified', index: 'added' }), staged: true },
       makeContext(),
     );
-    expect(idsOf(spec)).toEqual(['file.unstage', 'file.open', 'file.reveal', 'file.copyPath', 'file.copyRelativePath']);
+    expect(idsOf(spec)).toEqual(['file.unstage', 'file.stash', 'file.open', 'file.reveal', 'file.copyPath', 'file.copyRelativePath']);
   });
 
   test('offers Ignore with extension and folder entries for an untracked file', () => {

@@ -11,13 +11,19 @@ import type {
   Project,
   RepoIdentity,
   RepoOverview,
+  Stash,
   SwitchPreview,
   SwitchTarget,
 } from '../../shared/model';
 import { describeTarget } from '../../shared/switchTarget';
 import { useApp } from '../context';
 
-export type View = { kind: 'changes' } | { kind: 'history'; ref?: string } | { kind: 'reflog'; ref: string } | { kind: 'settings' };
+export type View =
+  | { kind: 'changes' }
+  | { kind: 'history'; ref?: string }
+  | { kind: 'reflog'; ref: string }
+  | { kind: 'stash'; sha: string }
+  | { kind: 'settings' };
 
 export type RepoDialog =
   | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean; then?: RepoDialog }
@@ -25,6 +31,8 @@ export type RepoDialog =
   | { kind: 'rebase'; onto: string; branch: string }
   | { kind: 'pick'; action: 'cherry-pick' | 'revert'; commits: Commit[]; branch?: string; noCommit?: boolean; conflicts?: string[] }
   | { kind: 'reset'; branch: string; target: string }
+  | { kind: 'stash'; paths?: string[] }
+  | { kind: 'stash-name'; purpose: 'branch' | 'rename'; stash: Stash }
   | { kind: 'checkout' }
   | { kind: 'create-branch'; checkout: boolean };
 

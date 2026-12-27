@@ -21,7 +21,8 @@ interface Snapshot {
   branch: string | null;
   /** Empty before the first commit. */
   head: string;
-  stash: string;
+  /** SHA to message, newest first. */
+  stashes: ReadonlyMap<string, string>;
   branches: ReadonlyMap<string, { sha: string; upstream: string }>;
 }
 
@@ -35,10 +36,10 @@ interface Entry extends UndoableAction {
 }
 
 const takeSnapshot = async (ctx: GitContext): Promise<Snapshot> => {
-  const [branch, head, stash, refs] = await Promise.all([
+  const [branch, head, stashList, refs] = await Promise.all([
     git(ctx, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFailure: true }),
     resolveRef(ctx, 'HEAD'),
-    resolveRef(ctx, 'refs/stash'),
+    git(ctx, ['stash', 'list', '--format=%H %gs'], { allowFailure: true }),
     git(ctx, ['for-each-ref', '--format=%(refname:lstrip=2) %(objectname) %(upstream:short)', 'refs/heads']),
   ]);
   const branches = refs
@@ -48,13 +49,19 @@ const takeSnapshot = async (ctx: GitContext): Promise<Snapshot> => {
       const [name = '', sha = '', upstream = ''] = line.split(' ');
       return [name, { sha, upstream }] as const;
     });
-  return { branch: branch.trim() || null, head, stash, branches: new Map(branches) };
+  const stashes = stashList
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)] as const);
+  return { branch: branch.trim() || null, head, stashes: new Map(stashes), branches: new Map(branches) };
 };
 
 const movedBranches = ({ before, after }: Entry): string[] =>
   [...new Set([...before.branches.keys(), ...after.branches.keys()])].filter(
     (name) => before.branches.get(name)?.sha !== after.branches.get(name)?.sha,
   );
+
+const missingFrom = (some: Snapshot, other: Snapshot) => [...some.stashes].filter(([sha]) => !other.stashes.has(sha));
 
 const restoreHead = async (ctx: GitContext, { head, before, uncommitted }: Entry): Promise<void> => {
   if (head === 'switch') {
@@ -90,12 +97,14 @@ const revert = async (ctx: GitContext, gitDir: string, entry: Entry): Promise<vo
 
   const now = await takeSnapshot(ctx);
   const moved = movedBranches(entry);
-  const stashed = after.stash !== before.stash;
+  const added = missingFrom(after, before);
+  const dropped = missingFrom(before, after);
+  const stashesMoved = added.length > 0 || dropped.length > 0;
   const untouched =
     now.head === after.head &&
     now.branch === after.branch &&
     moved.every((name) => now.branches.get(name)?.sha === after.branches.get(name)?.sha) &&
-    (!stashed || now.stash === after.stash);
+    (!stashesMoved || [...now.stashes.keys()].join() === [...after.stashes.keys()].join());
   if (!untouched) throw new Error(`The repository has changed since "${entry.label}", so it can no longer be undone`);
   if (uncommitted) {
     const status = parseStatus(await git(ctx, ['status', '--porcelain=v2', '-z', '--untracked-files=no']));
@@ -108,7 +117,8 @@ const revert = async (ctx: GitContext, gitDir: string, entry: Entry): Promise<vo
     const movedWithHead = headMoved && entry.head !== 'switch' && name === before.branch;
     if (!movedWithHead) await restoreBranch(ctx, name, entry);
   }
-  if (stashed) await git(ctx, ['stash', 'pop', '--index']);
+  if (added.length) await git(ctx, ['stash', 'pop', '--index']);
+  for (const [sha, message] of dropped) await git(ctx, ['stash', 'store', '-m', message, sha]);
   if (files) await git(ctx, ['restore', `--source=${files.tree}`, '--worktree', '--', ...files.paths]);
 };
 
@@ -139,7 +149,8 @@ export const createUndoJournal = () => {
         uncommitted ||
         before.head !== after.head ||
         before.branch !== after.branch ||
-        before.stash !== after.stash ||
+        missingFrom(before, after).length ||
+        missingFrom(after, before).length ||
         movedBranches({ id: 0, ...entry }).length;
       if (changed) push(projectId, entry);
       return result;

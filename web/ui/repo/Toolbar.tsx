@@ -37,7 +37,7 @@ const ToolbarButton = ({
 
 export const Toolbar = ({ onBack }: { onBack: () => void }) => {
   const { api, snapshot, busy } = useApp();
-  const { project, overview, repoIdentity, identity, act, network, operate, setView, setDialog } = useRepo();
+  const { project, overview, repoIdentity, identity, network, operate, setView, setDialog } = useRepo();
 
   const status = overview?.status;
   const inheritedAuthor = describeRepoIdentity(repoIdentity);
@@ -76,12 +76,7 @@ export const Toolbar = ({ onBack }: { onBack: () => void }) => {
         disabled={busy}
         onClick={() => setDialog({ kind: 'create-branch', checkout: snapshot.settings.git.createBranchCheckout })}
       />
-      <ToolbarButton
-        icon="stash"
-        label="Stash"
-        disabled={busy || !status?.changes.length}
-        onClick={() => act(() => api.stashSave(project.id, ''), 'Changes stashed')}
-      />
+      <ToolbarButton icon="stash" label="Stash" disabled={busy || !status?.changes.length} onClick={() => setDialog({ kind: 'stash' })} />
       <span className="flex-1" />
       {busy && <Spinner />}
       <button

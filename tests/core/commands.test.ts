@@ -1,14 +1,12 @@
 import { expect, test } from 'bun:test';
 import { checkMessage } from '../../web/shared/defaults';
 import {GIT_DEFAULTS, EDITOR_DEFAULTS} from './../../web/config'
-import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from '../../web/core/commands';
+import { fetchArgs, pullArgs, pushArgs } from '../../web/core/commands';
 
 test('defaults match the reference client: plain fetch, merge pull, branch-only push', () => {
   expect(fetchArgs(GIT_DEFAULTS)).toEqual(['fetch', '--progress']);
   expect(pullArgs(GIT_DEFAULTS)).toEqual(['pull', '--progress', '--no-rebase']);
   expect(pushArgs(GIT_DEFAULTS, 'main', true)).toEqual([['push', '--progress']]);
-  expect(stashSaveArgs(GIT_DEFAULTS, '')).toEqual(['stash', 'push']);
-  expect(stashApplyArgs(GIT_DEFAULTS, 2)).toEqual(['stash', 'apply', 'stash@{2}']);
 });
 
 test('enabled options add their flags', () => {
@@ -19,14 +17,6 @@ test('enabled options add their flags', () => {
     ['push', '--progress', '--set-upstream', 'origin', 'feature'],
     ['push', '--progress', '--tags'],
   ]);
-  expect(stashSaveArgs({ ...GIT_DEFAULTS, stashIncludeUntracked: true }, 'wip')).toEqual([
-    'stash',
-    'push',
-    '--include-untracked',
-    '-m',
-    'wip',
-  ]);
-  expect(stashApplyArgs({ ...GIT_DEFAULTS, applyStashDelete: true }, 0)[1]).toBe('pop');
 });
 
 test('commit message limits are 50 for the subject and 72 for body lines', () => {

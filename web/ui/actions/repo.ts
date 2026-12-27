@@ -73,6 +73,17 @@ export const repoActions: readonly Action<'repo'>[] = [
     run: (_target, ctx) => ctx.repo.setView({ kind: 'settings' }),
   },
   {
+    id: 'repo.stash',
+    target: 'repo',
+    group: 'stash',
+    accelerator: 'CmdOrCtrl+Shift+S',
+    startsOperation: true,
+    opensDialog: true,
+    label: () => 'Stash Changes',
+    available: (_target, facts) => facts.dirty || 'Nothing to stash',
+    run: (_target, ctx) => ctx.repo.setDialog({ kind: 'stash' }),
+  },
+  {
     id: 'repo.viewReflog',
     target: 'repo',
     group: 'view',
