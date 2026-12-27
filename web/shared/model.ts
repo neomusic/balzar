@@ -268,6 +268,18 @@ export interface Commit {
   refs: string[];
 }
 
+export interface HistoryQuery {
+  /** Every branch and tag when missing. */
+  ref?: string;
+  skip: number;
+  limit: number;
+}
+
+export interface HistoryPage {
+  commits: Commit[];
+  hasMore: boolean;
+}
+
 export interface CommitSearchCriteria {
   message?: string;
   author?: string;

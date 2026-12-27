@@ -44,6 +44,9 @@ export interface RepoController {
   version: number;
   view: View;
   setView: (view: View) => void;
+  /** Selected in History, in the order shown; empty in any other view. */
+  selectedCommits: readonly Commit[];
+  setSelectedCommits: (commits: readonly Commit[]) => void;
   reload: () => Promise<void>;
   close: () => void;
   act: <T>(action: () => Promise<T>, success?: string) => Promise<T | undefined>;
@@ -76,6 +79,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ kind: 'changes' });
   const [version, setVersion] = useState(0);
+  const [selectedCommits, setSelectedCommits] = useState<readonly Commit[]>([]);
 
   const reload = useCallback(async () => {
     try {
@@ -206,6 +210,8 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       version,
       view,
       setView,
+      selectedCommits,
+      setSelectedCommits,
       reload,
       close: onClose,
       act,
@@ -228,6 +234,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       error,
       version,
       view,
+      selectedCommits,
       reload,
       onClose,
       act,

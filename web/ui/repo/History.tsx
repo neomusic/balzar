@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Commit, CommitSearchCriteria, CommitSearchResult, Project } from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
@@ -9,11 +9,15 @@ import { useDraggable } from '../dnd/useDraggable';
 import { useDropTarget } from '../dnd/useDropTarget';
 import { CommitDiff } from './Diff';
 import { CommitInspector } from './CommitInspector';
+import { CommitsSummary } from './CommitsSummary';
 import { CommitSearchPanel } from './CommitSearchPanel';
 import { CommitGraph, graphGutterWidth, hiddenLaneCount, lanesThatFit, rowLaneCount } from './graph/CommitGraph';
 import { layoutGraph } from './graph/layout';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 import { useRepo } from './RepoProvider';
+import { NO_SELECTION, extendTo, reconcile, selectAll, selectedIn, selectOne, toggle } from './selection';
+import { useHistory } from './useHistory';
+import { useVisibleRows } from './useVisibleRows';
 
 const refLabel = (name: string) => name.replace(/^HEAD -> /, '').replace(/^tag: /, '');
 
@@ -27,6 +31,7 @@ const isHead = (commit: Commit) => commit.refs.some((r) => r.startsWith('HEAD'))
 
 const CommitRow = ({
   commit,
+  dragged,
   selected,
   height,
   indent = 0,
@@ -34,13 +39,15 @@ const CommitRow = ({
   onContextMenu,
 }: {
   commit: Commit;
+  /** What dragging this row carries along: the whole selection when the row is part of it. */
+  dragged: Commit[];
   selected: boolean;
   height: number;
   indent?: number;
-  onSelect: () => void;
+  onSelect: (event: React.MouseEvent) => void;
   onContextMenu: (event: React.MouseEvent | React.KeyboardEvent) => void;
 }) => {
-  const draggable = useDraggable({ kind: 'commits', commits: [commit] });
+  const draggable = useDraggable({ kind: 'commits', commits: dragged });
   const drop = useDropTarget({ kind: 'head-row' });
   const isHeadRow = isHead(commit);
   const [firstRef, ...otherRefs] = commit.refs;
@@ -55,7 +62,7 @@ const CommitRow = ({
       data-drop-id={isHeadRow ? drop['data-drop-id'] : undefined}
       style={{ height, marginLeft: indent }}
       className={cx(
-        '@container flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',
+        '@container flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5 select-none',
         !selected && 'hover:bg-panel',
         isHeadRow && drop.active && 'ring-2 ring-accent',
         isHeadRow && drop.compatible && 'ring-1 ring-accent/40',
@@ -92,16 +99,18 @@ const GRAPH_PALETTE = [
   '#14b8a6',
 ];
 const ROW_H = 56;
+const PREFETCH_ROWS = 50;
+const NO_COMMITS: Commit[] = [];
 
 export function History({ project, refName, version }: { project: Project; refName?: string; version: number }) {
   const { api, notify, snapshot } = useApp();
-  const { overview } = useRepo();
+  const { overview, setSelectedCommits } = useRepo();
   const openMenu = useContextMenu();
-  const [commits, setCommits] = useState<Commit[] | null>(null);
-  const [selected, setSelected] = useState<Commit | null>(null);
+  const { page, loadMore } = useHistory(project.id, refName, version);
+  const [selection, setSelection] = useState(NO_SELECTION);
   const [diff, setDiff] = useState('');
   const [criteria, setCriteria] = useState<CommitSearchCriteria>({});
-  const [listWidth, setListWidth] = useState<number | null>(null);
+  const { listRef, range, width: listWidth, revealRow } = useVisibleRows(ROW_H);
   const [search, setSearch] = useState<CommitSearchResult | null>(null);
 
   const setCriterion = <K extends keyof CommitSearchCriteria>(key: K, value: CommitSearchCriteria[K]) =>
@@ -112,32 +121,28 @@ export function History({ project, refName, version }: { project: Project; refNa
   isSearchingRef.current = isSearching;
 
   useEffect(() => {
-    let live = true;
-    setCommits(null);
-    api.history(project.id, refName).then(
-      (list) => {
-        if (!live) return;
-        setCommits(list);
-        if (!isSearchingRef.current) setSelected(list[0] ?? null);
-      },
-      (e: unknown) => notify('error', String(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, notify, project.id, refName, version]);
+    if (page && !isSearchingRef.current) setSelection((current) => reconcile(current, page.commits));
+  }, [page]);
+
+  const list = isSearching ? (search?.commits ?? NO_COMMITS) : (page?.commits ?? NO_COMMITS);
+  const selectedCommits = useMemo(() => selectedIn(selection, list), [selection, list]);
+  const selected = selectedCommits.length === 1 ? selectedCommits[0]! : null;
+  const selectedHash = selected?.hash;
+
+  useEffect(() => setSelectedCommits(selectedCommits), [setSelectedCommits, selectedCommits]);
+  useEffect(() => () => setSelectedCommits(NO_COMMITS), [setSelectedCommits]);
 
   useEffect(() => {
-    if (!selected) return setDiff('');
+    if (!selectedHash) return setDiff('');
     let live = true;
-    api.commitDiff(project.id, selected.hash).then(
+    api.commitDiff(project.id, selectedHash).then(
       (text) => live && setDiff(text),
       () => live && setDiff(''),
     );
     return () => {
       live = false;
     };
-  }, [api, project.id, selected]);
+  }, [api, project.id, selectedHash]);
 
   useEffect(() => {
     if (!isSearching || dateRangeInvalid) {
@@ -157,14 +162,11 @@ export function History({ project, refName, version }: { project: Project; refNa
     };
   }, [api, notify, project.id, criteria, isSearching, dateRangeInvalid]);
 
-  const measureList = useCallback((element: HTMLDivElement) => {
-    setListWidth(element.clientWidth);
-    const observer = new ResizeObserver(() => setListWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const nearEnd = !isSearching && range.end >= list.length - PREFETCH_ROWS;
+  useEffect(() => {
+    if (nearEnd) loadMore();
+  }, [nearEnd, loadMore]);
 
-  const list = isSearching ? (search?.commits ?? []) : (commits ?? []);
   const layout = useMemo(
     () => layoutGraph(isSearching ? [] : list.map((c) => ({ id: c.hash, parentIds: c.parents })), GRAPH_PALETTE),
     [list, isSearching],
@@ -173,26 +175,48 @@ export function History({ project, refName, version }: { project: Project; refNa
   const maxVisibleLanes = listWidth === null ? configuredLanes : lanesThatFit(listWidth, configuredLanes);
   const hiddenLanes = isSearching ? 0 : hiddenLaneCount(layout.laneCount, maxVisibleLanes);
   const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
-  const selectedIndex = selected ? list.findIndex((c) => c.hash === selected.hash) : -1;
-  const selectedRow = !isSearching && selectedIndex >= 0 ? layout.rows[selectedIndex] : undefined;
+  const selectedRow = selected && !isSearching ? layout.rows[list.indexOf(selected)] : undefined;
+
+  const select = (commit: Commit, event: React.MouseEvent) => {
+    if (event.shiftKey) setSelection(extendTo(selection, commit, list));
+    else if (event.metaKey || event.ctrlKey) setSelection(toggle(selection, commit));
+    else setSelection(selectOne(commit));
+  };
+
+  const move = (step: 1 | -1, extend: boolean) => {
+    const from = list.findIndex((c) => c.hash === selection.focus);
+    const index = from < 0 ? 0 : Math.min(Math.max(from + step, 0), list.length - 1);
+    const commit = list[index]!;
+    setSelection(extend ? extendTo(selection, commit, list) : selectOne(commit));
+    revealRow(index);
+  };
 
   useHotkeys(
     {
-      ArrowUp: () => setSelected(list[Math.max(selectedIndex - 1, 0)] ?? null),
-      ArrowDown: () => setSelected(list[Math.min(selectedIndex + 1, list.length - 1)] ?? null),
+      ArrowUp: () => move(-1, false),
+      ArrowDown: () => move(1, false),
+      'Shift+ArrowUp': () => move(-1, true),
+      'Shift+ArrowDown': () => move(1, true),
+      'Mod+a': () => setSelection(selectAll(selection, list)),
     },
     list.length > 0,
   );
 
-  if (commits === null && !isSearching) return <Empty icon="history" title="Loading history…" />;
-  if (!isSearching && commits !== null && commits.length === 0) return <Empty icon="history" title="No commits yet" />;
+  if (page === null && !isSearching) return <Empty icon="history" title="Loading history…" />;
+  if (!isSearching && list.length === 0) return <Empty icon="history" title="No commits yet" />;
+
+  const firstRow = Math.min(range.start, list.length);
+  const rows = list.slice(firstRow, range.end);
 
   return (
     <Split className="relative overflow-hidden">
       <Pane>
         <PaneHeader>
           <span className="shrink-0">{refName ?? 'All branches'}</span>
-          <Badge>{commits?.length ?? 0}</Badge>
+          <Badge
+            title={page?.hasMore ? 'More load as you scroll' : undefined}
+          >{`${page?.commits.length ?? 0}${page?.hasMore ? '+' : ''}`}</Badge>
+          {selectedCommits.length > 1 && <Badge tone="accent">{`${selectedCommits.length} selected`}</Badge>}
           {!isSearching && hiddenLanes > 0 && (
             <Badge
               tone="neutral"
@@ -212,8 +236,8 @@ export function History({ project, refName, version }: { project: Project; refNa
             />
           </div>
         </PaneHeader>
-        {isSearching ? (
-          <PaneScroll>
+        <PaneScroll key={isSearching ? 'search' : 'history'}>
+          {isSearching && (
             <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2 text-xs text-muted">
               <span>
                 {dateRangeInvalid
@@ -228,58 +252,75 @@ export function History({ project, refName, version }: { project: Project; refNa
                 Clear search
               </Button>
             </div>
-            {(search?.commits ?? []).map((c) => (
-              <CommitRow
-                key={c.hash}
-                commit={c}
-                selected={selected?.hash === c.hash}
-                height={ROW_H}
-                onSelect={() => setSelected(c)}
-                onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
-              />
-            ))}
-          </PaneScroll>
-        ) : (
-          <PaneScroll>
-            <div ref={measureList} className="relative">
-              {selectedIndex >= 0 && (
+          )}
+          <div ref={listRef} className="relative" style={{ height: list.length * ROW_H }}>
+            {rows.map((c, i) =>
+              selection.commits.has(c.hash) ? (
                 <div
-                  className="pointer-events-none absolute inset-x-0 bg-accent-soft"
-                  style={{ top: selectedIndex * ROW_H, height: ROW_H }}
-                />
-              )}
-              <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} maxVisibleLanes={maxVisibleLanes} />
-              {list.map((c, i) => (
-                <CommitRow
                   key={c.hash}
-                  commit={c}
-                  selected={selected?.hash === c.hash}
-                  height={ROW_H}
-                  indent={graphGutterWidth(rowLaneCount(layout.rows[i]!, layout.laneCount, maxVisibleLanes))}
-                  onSelect={() => setSelected(c)}
-                  onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
+                  className="pointer-events-none absolute inset-x-0 bg-accent-soft"
+                  style={{ top: (firstRow + i) * ROW_H, height: ROW_H }}
                 />
-              ))}
+              ) : null,
+            )}
+            {!isSearching && (
+              <CommitGraph
+                rows={layout.rows.slice(firstRow, firstRow + rows.length)}
+                firstRow={firstRow}
+                rowHeight={ROW_H}
+                laneCount={layout.laneCount}
+                maxVisibleLanes={maxVisibleLanes}
+              />
+            )}
+            <div className="absolute inset-x-0" style={{ top: firstRow * ROW_H }}>
+              {rows.map((c, i) => {
+                const isSelected = selection.commits.has(c.hash);
+                const acted = isSelected ? selectedCommits : [c];
+                const graphRow = isSearching ? undefined : layout.rows[firstRow + i];
+                return (
+                  <CommitRow
+                    key={c.hash}
+                    commit={c}
+                    dragged={acted}
+                    selected={isSelected}
+                    height={ROW_H}
+                    indent={graphRow && graphGutterWidth(rowLaneCount(graphRow, layout.laneCount, maxVisibleLanes))}
+                    onSelect={(event) => select(c, event)}
+                    onContextMenu={(event) => {
+                      if (!isSelected && event.type === 'contextmenu') setSelection(selectOne(c));
+                      openMenu({ kind: 'commits', commits: acted })(event);
+                    }}
+                  />
+                );
+              })}
             </div>
-          </PaneScroll>
-        )}
+          </div>
+        </PaneScroll>
       </Pane>
       <Pane>
-        {selected && (
-          <CommitInspector
-            projectId={project.id}
-            commit={selected}
-            graphRow={selectedRow}
-            commitsByHash={commitsByHash}
-            onJump={(hash) => {
-              const target = commitsByHash.get(hash);
-              if (target) setSelected(target);
-            }}
-          />
+        {selectedCommits.length > 1 ? (
+          <CommitsSummary commits={selectedCommits} onPick={(c) => setSelection(selectOne(c))} />
+        ) : (
+          <>
+            {selected && (
+              <CommitInspector
+                projectId={project.id}
+                commit={selected}
+                graphRow={selectedRow}
+                commitsByHash={commitsByHash}
+                onJump={(hash) => {
+                  const index = list.findIndex((c) => c.hash === hash);
+                  if (index < 0) return;
+                  setSelection(selectOne(list[index]!));
+                  revealRow(index);
+                }}
+              />
+            )}
+            <PaneScroll>
+              <CommitDiff text={diff} empty="No changes in this commit" />
+            </PaneScroll>
+          </>
         )}
-        <PaneScroll>
-          <CommitDiff text={diff} empty="No changes in this commit" />
-        </PaneScroll>
       </Pane>
     </Split>
   );

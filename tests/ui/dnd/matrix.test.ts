@@ -39,6 +39,7 @@ const facts = (overrides: Partial<RepoOverview> = {}, operation: RepoOverview['o
   currentBranch: 'main',
   operation,
   dirty: false,
+  selection: [],
   os: 'macos',
 });
 

@@ -43,6 +43,7 @@ const makeContext = (operation: RepoOverview['operation'] = null): ActionContext
     currentBranch: 'main',
     operation,
     dirty: false,
+    selection: [],
     os: 'macos',
   },
 });
@@ -167,6 +168,7 @@ describe('repo menu', () => {
         currentBranch: 'main',
         operation,
         dirty: false,
+        selection: [],
         os: 'macos',
       },
     };
@@ -269,5 +271,21 @@ describe('working copy file menu', () => {
     const spec = run(fileActions, { kind: 'wc-file', change: fileChange({ worktree: 'deleted' }), staged: false }, makeContext());
     expect(idsOf(spec)).not.toContain('file.open');
     expect(idsOf(spec)).not.toContain('file.reveal');
+  });
+});
+
+describe('commit actions in the menu bar', () => {
+  const enabled = (selection: Commit[]) => {
+    const ctx = makeContext();
+    ctx.facts.selection = selection;
+    return idsOf(
+      run(repoActions, { kind: 'repo' }, ctx).filter((item) => item.kind === 'item' && item.enabled && item.id.startsWith('repo.commit.')),
+    );
+  };
+
+  test('follow the History selection', () => {
+    expect(enabled([])).toEqual([]);
+    expect(enabled([commit()])).toEqual(['repo.commit.checkout', 'repo.commit.cherryPick', 'repo.commit.revert', 'repo.commit.reset']);
+    expect(enabled([commit(), commit({ hash: 'b' })])).toEqual(['repo.commit.cherryPick', 'repo.commit.revert']);
   });
 });

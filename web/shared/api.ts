@@ -2,7 +2,6 @@ import type {
   Account,
   AccountDraft,
   CherryPickResult,
-  Commit,
   CommitSearchCriteria,
   CommitSearchResult,
   ConflictContext,
@@ -10,6 +9,8 @@ import type {
   ConflictSide,
   DirtyStrategy,
   GitVersion,
+  HistoryPage,
+  HistoryQuery,
   Identity,
   MergeOptions,
   MergePreview,
@@ -57,7 +58,7 @@ export interface BalzarApi {
   gitVersion(): Promise<GitVersion | null>;
 
   overview(projectId: string): Promise<RepoOverview>;
-  history(projectId: string, ref?: string, limit?: number): Promise<Commit[]>;
+  history(projectId: string, query: HistoryQuery): Promise<HistoryPage>;
   searchHistory(projectId: string, criteria: CommitSearchCriteria): Promise<CommitSearchResult>;
   commitDiff(projectId: string, hash: string): Promise<string>;
   /** Every local and remote-tracking branch whose history includes this commit, not just the ones pointing at it exactly. */

@@ -37,7 +37,7 @@ export const rowLaneCount = (row: GraphRow, laneCount: number, maxVisibleLanes: 
 };
 
 /**
- * One continuous svg for the whole commit list, not one per row — a per-row
+ * One continuous svg for all the rows on screen, not one per row — a per-row
  * fragment leaves a seam at every row boundary (the row's own border cuts
  * across the colored lines), which reads as a broken line instead of a
  * continuous branch. `rowHeight` must match the height of each row rendered
@@ -51,11 +51,14 @@ export const rowLaneCount = (row: GraphRow, laneCount: number, maxVisibleLanes: 
  */
 export const CommitGraph = ({
   rows,
+  firstRow = 0,
   rowHeight,
   laneCount,
   maxVisibleLanes,
 }: {
   rows: readonly GraphRow[];
+  /** Where `rows` starts in the whole list, when only part of it is drawn. */
+  firstRow?: number;
   rowHeight: number;
   laneCount: number;
   maxVisibleLanes: number;
@@ -64,7 +67,13 @@ export const CommitGraph = ({
   const height = rows.length * rowHeight;
 
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute top-0 left-0">
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="pointer-events-none absolute left-0"
+      style={{ top: firstRow * rowHeight }}
+    >
       {rows.map((row, i) => {
         const top = i * rowHeight;
         const mid = top + rowHeight / 2;

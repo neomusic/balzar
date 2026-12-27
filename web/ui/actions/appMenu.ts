@@ -168,6 +168,11 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.stageAll' },
       { kind: 'action', id: 'repo.unstageAll' },
       { kind: 'action', id: 'repo.discardAll' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.commit.checkout' },
+      { kind: 'action', id: 'repo.commit.cherryPick' },
+      { kind: 'action', id: 'repo.commit.revert' },
+      { kind: 'action', id: 'repo.commit.reset' },
     ],
   },
   {

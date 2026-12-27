@@ -36,6 +36,8 @@ export interface RepoFacts {
   /** How the two sides of the open conflicts are called; absent when there are none. */
   conflict?: ConflictContext | null;
   dirty: boolean;
+  /** Commits selected in History. */
+  selection: readonly Commit[];
   os: 'windows' | 'macos' | 'linux';
 }
 

@@ -9,7 +9,7 @@ export const useHotkeys = (bindings: Record<string, (event: KeyboardEvent) => vo
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
-      const handler = bindings[keyOf(event)];
+      const handler = (event.metaKey || event.ctrlKey ? bindings[`Mod+${keyOf(event)}`] : undefined) ?? bindings[keyOf(event)];
       if (!handler) return;
       event.preventDefault();
       handler(event);
@@ -28,6 +28,8 @@ export interface PaneHotkey {
 /** The pane-scoped keys actually wired up (History.tsx, WorkingCopy.tsx, Modal) — kept here so the Keyboard Shortcuts screen can't drift from them. */
 export const PANE_HOTKEYS: readonly PaneHotkey[] = [
   { context: 'History', key: '↑ / ↓', description: 'Move the commit selection' },
+  { context: 'History', key: 'Shift+↑ / ↓', description: 'Extend the commit selection' },
+  { context: 'History', key: 'CmdOrCtrl+A', description: 'Select every loaded commit' },
   { context: 'Working Copy', key: 'Space', description: 'Stage or unstage the selected file' },
   { context: 'Working Copy', key: 'Backspace / Delete', description: 'Discard the selected file (with confirmation)' },
   { context: 'Everywhere', key: 'Esc', description: 'Close the open dialog' },

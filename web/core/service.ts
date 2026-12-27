@@ -282,7 +282,7 @@ export const createService = (store: Store): BalzarApi => {
       }
     },
 
-    history: (projectId, ref, limit = 300) => readHistory(repoCtx(projectId), ref, limit),
+    history: (projectId, query) => readHistory(repoCtx(projectId), query),
 
     searchHistory: (projectId, criteria) => searchHistory(repoCtx(projectId), criteria),
 

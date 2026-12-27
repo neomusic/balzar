@@ -1,7 +1,8 @@
 import type { FileChange } from '../../shared/model';
 import { confirmAction } from '../confirm';
 import { onBranch } from './build';
-import type { Action, RepoFacts } from './types';
+import { commitActions } from './commit';
+import type { Action, RepoFacts, TargetOf } from './types';
 
 const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict);
 const stagedOf = (changes: readonly FileChange[]) =>
@@ -21,7 +22,28 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   currentBranch: null,
   operation: null,
   dirty: false,
+  selection: [],
   os: 'macos',
+};
+
+/** A commit action for the menu bar, run on whatever is selected in History. */
+const onSelection = (id: string, label: string): Action<'repo'> => {
+  const action = commitActions.find((a) => a.id === id)!;
+  const targetOf = (facts: RepoFacts): TargetOf<'commits'> => ({ kind: 'commits', commits: [...facts.selection] });
+  return {
+    id: `repo.${id}`,
+    target: 'repo',
+    group: 'commit',
+    startsOperation: action.startsOperation,
+    opensDialog: action.opensDialog,
+    label: () => label,
+    available: (_target, facts) => {
+      if (!facts.selection.length) return 'Select a commit in History first';
+      if (action.visible?.(targetOf(facts), facts) === false) return 'Select a single commit';
+      return action.available?.(targetOf(facts), facts) ?? true;
+    },
+    run: (_target, ctx) => action.run?.(targetOf(ctx.facts), ctx),
+  };
 };
 
 export const repoActions: readonly Action<'repo'>[] = [
@@ -136,6 +158,10 @@ export const repoActions: readonly Action<'repo'>[] = [
     label: () => 'Create Branch',
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'create-branch', checkout: ctx.settings.git.createBranchCheckout }),
   },
+  onSelection('commit.checkout', 'Checkout Commit'),
+  onSelection('commit.cherryPick', 'Cherry-Pick'),
+  onSelection('commit.revert', 'Revert'),
+  onSelection('commit.reset', 'Reset to Commit'),
   {
     id: 'repo.stageAll',
     target: 'repo',

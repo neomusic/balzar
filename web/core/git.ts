@@ -11,6 +11,8 @@ import type {
   RepoOverview,
   RepoStatus,
   Stash,
+  HistoryPage,
+  HistoryQuery,
 } from '../shared/model';
 import { classifyGitError } from './errors';
 import { native, type Env } from './native';
@@ -56,7 +58,7 @@ export const git = async (ctx: GitContext, args: readonly string[], options: Git
 
 /** Never throws on a non-zero exit: stateful operations (merge, rebase, cherry-pick) inspect the repo instead. */
 export const gitRaw = (ctx: GitContext, args: readonly string[], options: GitOptions = {}): Promise<RunResult> =>
-  run(ctx.gitPath, ['-c', 'core.quotepath=off', '-c', 'color.ui=never', ...args], {
+  run(ctx.gitPath, ['-c', 'core.quotepath=off', '-c', 'color.ui=never', '-c', 'log.showSignature=false', ...args], {
     cwd: ctx.cwd,
     env: { ...NON_INTERACTIVE, ...ctx.env },
     input: options.input,
@@ -272,11 +274,11 @@ export const readOverview = async (ctx: GitContext, gitDir: string): Promise<Rep
   };
 };
 
-export const readHistory = async (ctx: GitContext, ref: string | undefined, limit: number): Promise<Commit[]> => {
-  const args = ['log', `--format=${LOG_FORMAT}`, `-n${limit}`, '--date-order'];
-  args.push(ref ?? '--all');
-  const raw = await git(ctx, args, { allowFailure: true });
-  return parseLog(raw);
+export const readHistory = async (ctx: GitContext, { ref, skip, limit }: HistoryQuery): Promise<HistoryPage> => {
+  // One more than asked for tells whether another page follows.
+  const args = ['log', `--format=${LOG_FORMAT}`, `-n${limit + 1}`, `--skip=${skip}`, '--date-order', ref ?? '--all'];
+  const commits = parseLog(await git(ctx, args, { allowFailure: true }));
+  return { commits: commits.slice(0, limit), hasMore: commits.length > limit };
 };
 
 export const SEARCH_LIMIT = 500;
