@@ -230,6 +230,7 @@ export const repoActions: readonly Action<'repo'>[] = [
     available: onBranch,
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: ctx.facts.currentBranch!, target: '' }),
   },
+  onCurrentBranch('branch.push', 'Push To'),
   onCurrentBranch('branch.rename', 'Rename Current Branch'),
   onCurrentBranch('branch.upstream', 'Set Upstream'),
   {

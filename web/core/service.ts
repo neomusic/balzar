@@ -4,7 +4,9 @@ import type { BalzarApi } from '../shared/api';
 import type { Account, GitVersion, Identity, OperationInProgress, OperationOutcome, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { describeTarget } from '../shared/switchTarget';
+import { createActivities } from './activity';
 import { atLeast, parseGitVersion } from './capabilities';
+import { classifyGitError } from './errors';
 import { compare, compareCommits } from './compare';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
@@ -26,7 +28,6 @@ import {
   branchesContaining,
   configSet,
   git,
-  gitNetwork,
   gitNetworkRaw,
   gitRaw,
   isRepository,
@@ -63,11 +64,12 @@ import {
   setUpstream,
   splitRemoteBranch,
 } from './refs';
-import { defaultRemote, previewForcePush, pushArgs, pushTarget } from './remotes';
+import { defaultRemote, previewForcePush, pushArgs, pushTarget, pushToArgs } from './remotes';
 import { parseOperation } from './repoState';
 import { previewReset } from './reset';
 import { verifyCommit } from './revisions';
 import { applyStash, branchFromStash, dropStash, renameStash, showStash, stashSaveArgs } from './stash';
+import type { RunResult } from './process';
 import { Store } from './store';
 import { previewSwitch, switchTo } from './switch';
 import { createUndoJournal } from './undo';
@@ -117,8 +119,22 @@ export const createService = (store: Store): BalzarApi => {
     const ctx = repoCtx(projectId);
     const remote = chosen ?? (await defaultRemote(ctx));
     const remoteUrl = remote ? (await git(ctx, ['remote', 'get-url', remote], { allowFailure: true })).trim() : '';
-    const account = project.accountId ? store.account(project.accountId) : accountForUrl(store.accounts, remoteUrl);
+    const pinned = project.accountId ? store.account(project.accountId) : undefined;
+    // The project's account may belong to another host than this remote's.
+    const account = (pinned && accountForUrl([pinned], remoteUrl)) ?? accountForUrl(store.accounts, remoteUrl) ?? pinned;
     return { ...ctx, env: await authEnv(identityFor(project), account) };
+  };
+
+  const activities = createActivities();
+
+  const networkRaw = (label: string, ctx: GitContext, args: readonly string[]): Promise<RunResult> =>
+    activities.track(label, (stream) => gitNetworkRaw(ctx, args, stream));
+
+  /** Network commands report on stderr; both streams are worth showing. */
+  const network = async (label: string, ctx: GitContext, args: readonly string[]): Promise<string> => {
+    const result = await networkRaw(label, ctx, args);
+    if (result.code !== 0) throw classifyGitError(args, result);
+    return `${result.stdout}${result.stderr}`.trim();
   };
 
   const registerProject = async (path: string, extra: Partial<Project> = {}): Promise<Project> => {
@@ -183,7 +199,8 @@ export const createService = (store: Store): BalzarApi => {
     const ctx = await networkCtx(projectId);
     const branch = (await git(ctx, ['symbolic-ref', '--short', 'HEAD'])).trim();
     const output: string[] = [];
-    for (const args of pushArgs(store.settings.git, branch, await pushTarget(ctx, branch), lease)) output.push(await gitNetwork(ctx, args));
+    for (const args of pushArgs(store.settings.git, branch, await pushTarget(ctx, branch), lease))
+      output.push(await network('Push', ctx, args));
     return output.join('\n');
   };
 
@@ -242,7 +259,12 @@ export const createService = (store: Store): BalzarApi => {
         ) || 'repository';
       const target = joinPath(store.settings.cloneRoot, name);
       if (await native.pathExists(target)) throw new Error(`${target} already exists`);
-      await gitNetwork({ ...baseCtx(platform().home), env: await authEnv(identity, account) }, ['clone', '--progress', url, target]);
+      await network(`Clone ${name}`, { ...baseCtx(platform().home), env: await authEnv(identity, account) }, [
+        'clone',
+        '--progress',
+        url,
+        target,
+      ]);
       const project = await registerProject(target, {
         ...(account ? { accountId: account.id } : {}),
         ...(identity ? { identityId: identity.id } : {}),
@@ -508,7 +530,7 @@ export const createService = (store: Store): BalzarApi => {
     deleteRemoteBranch: async (projectId, name) => {
       const { remote, branch } = await splitRemoteBranch(repoCtx(projectId), name);
       const ctx = await networkCtx(projectId, remote);
-      await gitNetwork(ctx, await deleteRemoteBranchArgs(ctx, remote, branch));
+      await network(`Delete ${name}`, ctx, await deleteRemoteBranchArgs(ctx, remote, branch));
     },
 
     createTag: async (projectId, tag) => createTag(await commitCtx(projectId), tag),
@@ -516,23 +538,29 @@ export const createService = (store: Store): BalzarApi => {
     deleteTag: (projectId, name) => deleteTag(repoCtx(projectId), name),
 
     pushTag: async (projectId, remote, name) => {
-      await gitNetwork(await networkCtx(projectId, remote), pushTagArgs(remote, name));
+      await network(`Push ${name}`, await networkCtx(projectId, remote), pushTagArgs(remote, name));
     },
 
     deleteRemoteTag: async (projectId, remote, name) => {
-      await gitNetwork(await networkCtx(projectId, remote), deleteRemoteTagArgs(remote, name));
+      await network(`Delete ${name}`, await networkCtx(projectId, remote), deleteRemoteTagArgs(remote, name));
     },
 
-    fetch: async (projectId) => gitNetwork(await networkCtx(projectId), fetchArgs(store.settings.git)),
+    fetch: async (projectId) => network('Fetch', await networkCtx(projectId), fetchArgs(store.settings.git)),
 
     pull: async (projectId) => {
       const ctx = await networkCtx(projectId);
       const args = pullArgs(store.settings.git);
       const gitDir = await gitDirFor(projectId);
-      return recorded(projectId, 'Pull', 'keep', () => runStateful(ctx, gitDir, args, () => gitNetworkRaw(ctx, args)));
+      return recorded(projectId, 'Pull', 'keep', () => runStateful(ctx, gitDir, args, () => networkRaw('Pull', ctx, args)));
     },
 
     push: (projectId) => push(projectId),
+
+    pushTo: async (projectId, target) => network('Push', await networkCtx(projectId, target.remote), pushToArgs(target)),
+
+    onActivity: activities.subscribe,
+
+    cancelActivity: activities.cancel,
 
     previewForcePush: (projectId) => previewForcePush(repoCtx(projectId)),
 
@@ -603,7 +631,7 @@ export const createService = (store: Store): BalzarApi => {
 
     testConnection: async (projectId) => {
       const remote = (await defaultRemote(repoCtx(projectId))) ?? 'origin';
-      await gitNetwork(await networkCtx(projectId), ['ls-remote', '--heads', remote]);
+      await network('Test connection', await networkCtx(projectId), ['ls-remote', '--heads', remote]);
       return `Connection to ${remote} succeeded`;
     },
 

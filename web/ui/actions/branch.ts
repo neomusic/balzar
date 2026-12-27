@@ -51,6 +51,30 @@ export const branchActions: readonly Action<'branch'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.branch.name, branch: ctx.facts.currentBranch! }),
   },
   {
+    id: 'branch.fastForward',
+    target: 'branch',
+    group: 'sync',
+    label: ({ branch }) => `Fast-forward to ${branch.upstream}`,
+    // The current branch is what Pull is for.
+    visible: ({ branch }) => !branch.remote && !branch.current && !!branch.upstream && branch.behind > 0,
+    available: ({ branch }) => branch.ahead === 0 || 'It has commits of its own, so check it out and pull',
+    run: async ({ branch }, ctx) => {
+      await ctx.repo.act(
+        () => ctx.api.fastForwardBranch(ctx.facts.project.id, branch.name, branch.upstream!),
+        `Moved ${branch.name} forward to ${branch.upstream}`,
+      );
+    },
+  },
+  {
+    id: 'branch.push',
+    target: 'branch',
+    group: 'sync',
+    opensDialog: true,
+    label: () => 'Push to',
+    visible: (target, facts) => !target.branch.remote && facts.overview.remotes.length > 0,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'push', branch: target.branch }),
+  },
+  {
     id: 'branch.compare',
     target: 'branch',
     group: 'inspect',

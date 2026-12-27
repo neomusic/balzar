@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type Env = Record<string, string>;
@@ -34,6 +34,21 @@ export const native = {
       stdin: options.stdin ?? null,
       timeoutMs: options.timeoutMs ?? null,
     }),
+  runCancellable: (
+    id: string,
+    program: string,
+    args: readonly string[],
+    options: { cwd?: string; env?: Env; onStderr: (chunk: string) => void },
+  ) =>
+    invoke<ProcessOutput>('run_cancellable', {
+      id,
+      program,
+      args,
+      cwd: options.cwd ?? null,
+      env: options.env ?? {},
+      onStderr: new Channel<string>(options.onStderr),
+    }),
+  cancelProcess: (id: string) => invoke<void>('cancel_process', { id }),
   httpGet: (url: string, headers: Record<string, string>, acceptInvalidCerts: boolean) =>
     invoke<HttpResult>('http_get', { url, headers, acceptInvalidCerts }),
   loadState: (backup = false) => invoke<string | null>('state_load', { backup }),

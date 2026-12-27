@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { rm } from 'node:fs/promises';
 import { GIT_DEFAULTS } from '../../web/config';
 import { git, type GitContext } from '../../web/core/git';
-import { defaultRemote, previewForcePush, pushArgs, pushTarget } from '../../web/core/remotes';
+import { defaultRemote, previewForcePush, pushArgs, pushTarget, pushToArgs } from '../../web/core/remotes';
 import { makeRepo } from './harness';
 
 let ctx: GitContext;
@@ -31,6 +31,17 @@ describe('choosing the remote', () => {
     await push();
     expect(await onServer('main')).toBe('one');
     expect(await out('rev-parse', '--abbrev-ref', '@{upstream}')).toBe('company/main');
+  });
+
+  test('pushing somewhere else keeps the upstream unless asked', async () => {
+    await git(ctx, ['remote', 'add', 'a', server]);
+    await push();
+    const target = { branch: 'main', remote: 'a', remoteBranch: 'copy', setUpstream: false };
+    await git(ctx, pushToArgs(target));
+    expect(await onServer('copy')).toBe('one');
+    expect((await pushTarget(ctx, 'main')).remoteBranch).toBe('main');
+    await git(ctx, pushToArgs({ ...target, setUpstream: true }));
+    expect((await pushTarget(ctx, 'main')).remoteBranch).toBe('copy');
   });
 
   test('the upstream wins over pushDefault, which wins over origin; otherwise it does not guess', async () => {

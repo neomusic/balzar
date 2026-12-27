@@ -16,7 +16,7 @@ import type {
 } from '../shared/model';
 import { classifyGitError } from './errors';
 import { native, type Env } from './native';
-import { run, type RunResult } from './process';
+import { run, type RunResult, type ProcessStream } from './process';
 import { parseOperation } from './repoState';
 
 const FIELD = '\x1f';
@@ -82,16 +82,12 @@ export const gitRaw = (ctx: GitContext, args: readonly string[], options: GitOpt
     },
   );
 
-/** `gitRaw`'s network counterpart: same non-interactive env, but a 10-minute timeout and no `-c` flags, so `pull` can stop on a conflict too. */
-export const gitNetworkRaw = (ctx: GitContext, args: readonly string[]): Promise<RunResult> =>
-  run(ctx.gitPath, args, { cwd: ctx.cwd, env: { ...NON_INTERACTIVE, ...ctx.env }, timeoutMs: 10 * 60_000 });
-
-/** Network commands report progress on stderr; surface both streams to the user. */
-export const gitNetwork = async (ctx: GitContext, args: readonly string[]): Promise<string> => {
-  const result = await gitNetworkRaw(ctx, args);
-  if (result.code !== 0) throw classifyGitError(args, result);
-  return `${result.stdout}${result.stderr}`.trim();
-};
+/**
+ * `gitRaw`'s network counterpart, with no `-c` flags. It never throws either, so `pull` can stop on
+ * a conflict. Without a `stream` there is nobody to cancel it, so it gets a time limit.
+ */
+export const gitNetworkRaw = (ctx: GitContext, args: readonly string[], stream?: ProcessStream): Promise<RunResult> =>
+  run(ctx.gitPath, args, { cwd: ctx.cwd, env: { ...NON_INTERACTIVE, ...ctx.env }, ...(stream ? { stream } : { timeoutMs: 10 * 60_000 }) });
 
 const CHANGE_CODES: Record<string, ChangeKind> = {
   '.': 'unmodified',

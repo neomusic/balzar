@@ -1,4 +1,4 @@
-import type { ForcePushPreview, GitBehaviour } from '../shared/model';
+import type { ForcePushPreview, GitBehaviour, PushTo } from '../shared/model';
 import { git, LOG_FORMAT, parseLog, type GitContext } from './git';
 import { resolveRef } from './revisions';
 
@@ -59,6 +59,16 @@ export const pushArgs = (behaviour: GitBehaviour, branch: string, target: PushTa
   ];
   return behaviour.pushAllTags ? [push, ['push', '--progress', '--tags', '--', target.remote]] : [push];
 };
+
+/** To a chosen place rather than the upstream. Never forced. */
+export const pushToArgs = ({ branch, remote, remoteBranch, setUpstream }: PushTo): string[] => [
+  'push',
+  '--progress',
+  ...(setUpstream ? ['--set-upstream'] : []),
+  '--',
+  remote,
+  `refs/heads/${branch}:refs/heads/${remoteBranch}`,
+];
 
 /** What a forced push of the current branch would throw away on the remote, as of the last fetch. */
 export const previewForcePush = async (ctx: GitContext): Promise<ForcePushPreview> => {

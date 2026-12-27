@@ -94,8 +94,9 @@ depend on how a particular WebView implements native drag.
 The UI is React 19 and TypeScript; the native shell — the only part that touches the filesystem,
 the keychain or a child process — is Tauri 2, in Rust. It exposes a fixed set of commands: process
 execution, an HTTP client, state and secret storage, a handful of filesystem calls scoped to what
-the app needs, and nothing else. `run_process` spawns its argument vector directly — no shell is
-ever involved, so there's no string for anything to escape out of. Tokens and SSH secrets go
+the app needs, and nothing else. `run_process` and
+`run_cancellable` spawn their argument vector directly — no shell is ever involved, so there's no
+string for anything to escape out of. Tokens and SSH secrets go
 through the OS keychain, never through a file Balzar writes itself. The capability file grants
 only the default window permissions plus the dialog and opener plugins — no filesystem or shell
 plugin is enabled, so there's no blanket access sitting unused in the manifest.

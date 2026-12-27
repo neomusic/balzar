@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../shared/model';
+import { ActivityPanel } from './ActivityPanel';
 import { useAppMenu } from './actions/useAppMenu';
 import { useApp } from './context';
 import { cx } from './cx';
@@ -122,6 +123,7 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
       </div>
 
       <div className="fixed right-4.5 bottom-4.5 z-[80] flex max-w-[440px] flex-col gap-2">
+        <ActivityPanel />
         {toasts.map((t) => (
           <div
             key={t.id}

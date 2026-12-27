@@ -4,6 +4,7 @@ import { ApplyPatchDialog } from './ApplyPatchDialog';
 import { CreateBranchDialog } from './CreateBranchDialog';
 import { CreateTagDialog } from './CreateTagDialog';
 import { DeleteBranchDialog } from './DeleteBranchDialog';
+import { PushDialog } from './PushDialog';
 import { RenameBranchDialog } from './RenameBranchDialog';
 import { UpstreamDialog } from './UpstreamDialog';
 import { ForcePushDialog } from './ForcePushDialog';
@@ -49,6 +50,8 @@ export const RepoDialogs = () => {
       return <CheckoutDialog onClose={close} />;
     case 'apply-patch':
       return <ApplyPatchDialog file={dialog.file} onClose={close} />;
+    case 'push':
+      return <PushDialog branch={dialog.branch} onClose={close} />;
     case 'rename-branch':
       return <RenameBranchDialog branch={dialog.branch} onClose={close} />;
     case 'upstream':

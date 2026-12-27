@@ -307,6 +307,28 @@ export interface Branch {
   lastCommit: string;
 }
 
+export interface PushTo {
+  branch: string;
+  remote: string;
+  remoteBranch: string;
+  setUpstream: boolean;
+}
+
+export interface ActivityProgress {
+  phase: string;
+  percent: number;
+  /** Amount and speed, as Git words them. */
+  transfer: string | null;
+}
+
+/** A network command under way. */
+export interface Activity {
+  id: string;
+  label: string;
+  progress: ActivityProgress | null;
+  cancelling: boolean;
+}
+
 export interface PatchPreview {
   /** How many commits it holds; none for a plain diff. */
   commits: number;

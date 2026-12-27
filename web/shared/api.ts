@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountDraft,
+  Activity,
   CherryPickResult,
   Commit,
   CommitSearchCriteria,
@@ -27,6 +28,7 @@ import type {
   PatchPreview,
   PickOptions,
   Project,
+  PushTo,
   RebaseOptions,
   RebasePreview,
   RefKind,
@@ -137,6 +139,10 @@ export interface BalzarApi {
   /** A pull runs a merge or rebase under the hood, so it can stop on conflicts like any other operation. */
   pull(projectId: string): Promise<OperationOutcome>;
   push(projectId: string): Promise<string>;
+  pushTo(projectId: string, target: PushTo): Promise<string>;
+  /** Calls back at once and on every change; returns how to stop. */
+  onActivity(listener: (activities: readonly Activity[]) => void): () => void;
+  cancelActivity(id: string): Promise<void>;
   previewForcePush(projectId: string): Promise<ForcePushPreview>;
   /** Replaces the upstream, provided it is still at `lease`. */
   forcePush(projectId: string, lease: string): Promise<string>;
