@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { checkMessage } from '../../shared/defaults';
 import { describeRepoIdentity, signsCommits } from '../../shared/identity';
-import type { ChangeKind, EditorBehaviour, FileChange, Identity, Project, RepoIdentity, RepoStatus } from '../../shared/model';
+import type {
+  ChangeKind,
+  EditorBehaviour,
+  FileChange,
+  Identity,
+  OperationKind,
+  Project,
+  RepoIdentity,
+  RepoStatus,
+} from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
 import { Badge, Button, Checkbox, Empty, StatusDot, inputClass } from '../components';
@@ -11,8 +20,10 @@ import { cx } from '../cx';
 import { useDraggable } from '../dnd/useDraggable';
 import { useDropTarget } from '../dnd/useDropTarget';
 import { Icon } from '../icons';
+import { ConflictSection } from './ConflictSection';
 import { FileDiff } from './Diff';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
+import { useRepo } from './RepoProvider';
 
 const STATUS: Record<ChangeKind, { letter: string; className: string }> = {
   unmodified: { letter: '', className: '' },
@@ -25,6 +36,22 @@ const STATUS: Record<ChangeKind, { letter: string; className: string }> = {
   deleted: { letter: 'D', className: 'bg-danger/15 text-danger' },
   conflicted: { letter: '!', className: 'bg-danger/15 text-danger' },
 };
+
+/** Operations whose current step is closed by a commit, and what that commit is called. */
+const CONCLUDE: Partial<Record<OperationKind, string>> = {
+  merge: 'Conclude merge',
+  squash: 'Commit squash',
+  'cherry-pick': 'Commit cherry-pick',
+  revert: 'Commit revert',
+};
+
+/** The message Git prepared, without the "# Conflicts:" hints it would strip itself. */
+const preparedMessage = (message?: string): string =>
+  (message ?? '')
+    .split('\n')
+    .filter((line) => !line.startsWith('#'))
+    .join('\n')
+    .trim();
 
 interface Selection {
   path: string;
@@ -115,14 +142,31 @@ export function WorkingCopy({
 }) {
   const { api, snapshot, attempt, busy } = useApp();
   const openMenu = useContextMenu();
+  const { overview, operate } = useRepo();
+  const operation = overview?.operation;
+  const conclude = operation ? CONCLUDE[operation.kind] : undefined;
   const { git, editor } = snapshot.settings;
   const [selection, setSelection] = useState<Selection | null>(null);
   const [diff, setDiff] = useState('');
   const [message, setMessage] = useState('');
   const [amend, setAmend] = useState(false);
 
-  const staged = useMemo(() => status.changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked'), [status]);
-  const unstaged = useMemo(() => status.changes.filter((c) => c.worktree !== 'unmodified'), [status]);
+  const staged = useMemo(
+    () => status.changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked' && !c.conflict),
+    [status],
+  );
+  const unstaged = useMemo(() => status.changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict), [status]);
+  const conflicts = useMemo(() => status.changes.filter((c) => c.conflict), [status]);
+  const selectedConflict = conflicts.some((c) => c.path === selection?.path);
+
+  // Offers Git's own message for the step, and takes it back when the step is over, unless the user has written something.
+  const prepared = conclude ? preparedMessage(operation?.message) : '';
+  const lastPrepared = useRef('');
+  useEffect(() => {
+    const previous = lastPrepared.current;
+    lastPrepared.current = prepared;
+    setMessage((current) => (current === previous ? prepared : current));
+  }, [prepared]);
 
   // Without a Balzar identity the commit is still authored by whatever Git resolves for this folder.
   const resolved = describeRepoIdentity(repoIdentity ?? null);
@@ -162,14 +206,14 @@ export function WorkingCopy({
   useHotkeys(
     {
       ' ': () => {
-        if (!selection) return;
+        if (!selection || selectedConflict) return;
         void run(() => (selection.staged ? api.unstage(project.id, [selection.path]) : api.stage(project.id, [selection.path])));
       },
       Backspace: () => {
-        if (selection && !selection.staged) void discard(selection.path);
+        if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
       },
       Delete: () => {
-        if (selection && !selection.staged) void discard(selection.path);
+        if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
       },
     },
     status.changes.length > 0,
@@ -180,6 +224,11 @@ export function WorkingCopy({
   const stagedDrop = useDropTarget({ kind: 'staged-area' });
 
   const commit = async () => {
+    if (conclude) {
+      const outcome = await operate(conclude, () => api.continueOperation(project.id, message));
+      if (outcome) setSelection(null);
+      return;
+    }
     const empty = staged.length === 0 && !amend;
     if (
       empty &&
@@ -216,6 +265,11 @@ export function WorkingCopy({
   return (
     <Split data-drop-id={workingCopyDrop['data-drop-id']} className={cx(workingCopyDrop.active && 'ring-2 ring-accent ring-inset')}>
       <Pane>
+        <ConflictSection
+          conflicts={conflicts}
+          selectedPath={selection?.path ?? null}
+          onSelect={(path) => setSelection({ path, staged: false })}
+        />
         <PaneHeader>
           Unstaged <Badge>{unstaged.length}</Badge>
           <span className="flex-1" />
@@ -236,7 +290,7 @@ export function WorkingCopy({
           <Button
             small
             variant="danger"
-            disabled={!selection || selection.staged}
+            disabled={!selection || selection.staged || selectedConflict}
             title="Discard changes of the selected file"
             onClick={() => selection && discard(selection.path)}
           >
@@ -312,12 +366,20 @@ export function WorkingCopy({
           />
           <MessageHints message={message} editor={editor} />
           <div className="mt-2 flex items-center gap-2">
-            <Checkbox checked={amend} onChange={setAmend}>
-              Amend last commit
-            </Checkbox>
+            {!operation && (
+              <Checkbox checked={amend} onChange={setAmend}>
+                Amend last commit
+              </Checkbox>
+            )}
             <span className="flex-1" />
-            <Button variant="primary" icon="check" disabled={busy || (!message.trim() && !amend)} onClick={commit}>
-              Commit{stagedCount > 0 ? ` ${stagedCount} file${stagedCount === 1 ? '' : 's'}` : ''}
+            <Button
+              variant="primary"
+              icon="check"
+              disabled={busy || conflicts.length > 0 || (!message.trim() && !amend)}
+              title={conflicts.length > 0 ? 'Resolve every conflict first' : undefined}
+              onClick={commit}
+            >
+              {conclude ?? `Commit${stagedCount > 0 ? ` ${stagedCount} file${stagedCount === 1 ? '' : 's'}` : ''}`}
             </Button>
           </div>
         </div>
@@ -325,7 +387,11 @@ export function WorkingCopy({
       <Pane>
         <PaneHeader>
           <span className="truncate font-mono">{selection?.path ?? 'Diff'}</span>
-          {selection && <Badge>{selection.staged ? 'staged' : 'unstaged'}</Badge>}
+          {selection && (
+            <Badge tone={selectedConflict ? 'danger' : undefined}>
+              {selectedConflict ? 'conflict' : selection.staged ? 'staged' : 'unstaged'}
+            </Badge>
+          )}
         </PaneHeader>
         <PaneScroll>
           <FileDiff text={diff} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />

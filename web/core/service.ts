@@ -4,6 +4,7 @@ import type { BalzarApi } from '../shared/api';
 import type { Account, GitVersion, Identity, OperationInProgress, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { parseGitVersion } from './capabilities';
+import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
 import {
   absoluteGitDir,
@@ -14,6 +15,7 @@ import {
   gitNetworkRaw,
   gitRaw,
   isRepository,
+  parseStatus,
   readGitVersion,
   readHistory,
   readOverview,
@@ -25,7 +27,7 @@ import { applyIdentity, readRepoIdentity, sshEnvFor } from './identity';
 import type { Env } from './native';
 import { native } from './native';
 import { onePasswordStatus } from './onepassword';
-import { runStateful } from './operations';
+import { continueOperation, runStateful } from './operations';
 import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { parseOperation } from './repoState';
@@ -275,7 +277,11 @@ export const createService = (store: Store): BalzarApi => {
     },
 
     stage: async (projectId, paths) => {
-      await git(repoCtx(projectId), ['add', '--all', '--', ...paths]);
+      const ctx = repoCtx(projectId);
+      const conflicted = await unmergedPaths(ctx, paths);
+      const unresolved = conflicted.length ? await markResolved(ctx, conflicted, false) : [];
+      if (unresolved.length) throw new Error(`Conflict markers are still in ${unresolved.join(', ')}. Resolve them before staging.`);
+      await git(ctx, ['add', '--all', '--', ...paths]);
     },
 
     unstage: async (projectId, paths) => {
@@ -382,24 +388,32 @@ export const createService = (store: Store): BalzarApi => {
       return 'Connection to origin succeeded';
     },
 
-    /**
-     * Textarea edits beat `MERGE_MSG`: for merge/squash this is a plain commit (which `MERGE_HEAD`
-     * turns into the closing commit of the merge); for cherry-pick/revert a changed message commits
-     * the current step manually before `--continue` moves on to anything still queued.
-     */
     continueOperation: async (projectId, message) => {
       const { gitDir, operation } = await operationFor(projectId);
-      const ctx = await commitCtx(projectId);
-      if (operation.kind === 'merge' || operation.kind === 'squash') {
-        const input = message ?? operation.message ?? '';
-        const commitArgs = ['commit', '--cleanup=strip', '-F', '-'];
-        return runStateful(ctx, gitDir, commitArgs, () => gitRaw(ctx, commitArgs, { input }));
-      }
-      if ((operation.kind === 'cherry-pick' || operation.kind === 'revert') && message !== undefined && message !== operation.message) {
-        await git(ctx, ['commit', '--cleanup=strip', '-F', '-'], { input: message });
-      }
-      const continueArgs = [operation.kind, '--continue'];
-      return runStateful(ctx, gitDir, continueArgs, () => gitRaw(ctx, continueArgs));
+      return continueOperation(await commitCtx(projectId), gitDir, operation, message);
+    },
+
+    conflictContext: async (projectId) => {
+      const ctx = repoCtx(projectId);
+      const [raw, state] = await Promise.all([
+        git(ctx, ['status', '--porcelain=v2', '--branch', '-z']),
+        gitDirFor(projectId).then((dir) => native.readGitState(dir)),
+      ]);
+      return readConflictContext(ctx, parseOperation(state), parseStatus(raw), store.settings.mergeTool);
+    },
+
+    resolveConflict: async (projectId, path, kind, side) => {
+      const ctx = repoCtx(projectId);
+      for (const args of resolutionArgs(kind, side, path)) await git(ctx, args);
+    },
+
+    markResolved: (projectId, paths, force = false) => markResolved(repoCtx(projectId), paths, force),
+
+    openMergeTool: async (projectId, path) => {
+      const ctx = repoCtx(projectId);
+      const tool = await mergeToolFor(ctx, store.settings.mergeTool);
+      if (!tool) throw new Error('Choose a merge tool in Settings first');
+      await git(ctx, mergeToolArgs(tool, path));
     },
 
     abortOperation: async (projectId) => {

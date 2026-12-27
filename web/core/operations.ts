@@ -1,6 +1,6 @@
-import type { OperationOutcome } from '../shared/model';
+import type { OperationInProgress, OperationOutcome } from '../shared/model';
 import { classifyGitError } from './errors';
-import { git, parseStatus, type GitContext } from './git';
+import { git, gitRaw, parseStatus, type GitContext } from './git';
 import { native } from './native';
 import type { RunResult } from './process';
 import { parseOperation } from './repoState';
@@ -27,4 +27,29 @@ export const runStateful = async (
   }
   if (result.code !== 0) throw classifyGitError(args, result);
   return { kind: 'completed', output: `${result.stdout}${result.stderr}`.trim() };
+};
+
+/**
+ * Closes the current step. For merge and squash that is a plain commit, which MERGE_HEAD turns into
+ * the closing commit of the merge. For cherry-pick and revert an edited message is committed by hand
+ * first, and `--continue` runs only if more steps are queued: after a lone one there is nothing left
+ * to continue and Git would report an error.
+ */
+export const continueOperation = async (
+  ctx: GitContext,
+  gitDir: string,
+  operation: OperationInProgress,
+  message?: string,
+): Promise<OperationOutcome> => {
+  const commitArgs = ['commit', '--cleanup=strip', '-F', '-'];
+  if (operation.kind === 'merge' || operation.kind === 'squash') {
+    const input = message ?? operation.message ?? '';
+    return runStateful(ctx, gitDir, commitArgs, () => gitRaw(ctx, commitArgs, { input }));
+  }
+  if ((operation.kind === 'cherry-pick' || operation.kind === 'revert') && message !== undefined && message !== operation.message) {
+    const output = await git(ctx, commitArgs, { input: message });
+    if (!('sequencer/todo' in (await native.readGitState(gitDir)))) return { kind: 'completed', output: output.trim() };
+  }
+  const args = [operation.kind, '--continue'];
+  return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
 };

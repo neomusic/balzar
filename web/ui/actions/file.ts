@@ -1,5 +1,6 @@
 import { copyText } from '../components';
 import { confirmAction } from '../confirm';
+import { conflictActions } from './conflict';
 import type { Action, ActionContext } from './types';
 
 const basename = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
@@ -25,12 +26,13 @@ const ignore = (ctx: ActionContext, rule: string, localOnly: boolean) =>
   );
 
 export const fileActions: readonly Action<'wc-file'>[] = [
+  ...conflictActions,
   {
     id: 'file.stage',
     target: 'wc-file',
     group: 'stage',
     label: () => 'Stage',
-    visible: (target) => !target.staged,
+    visible: (target) => !target.staged && !target.change.conflict,
     run: (target, ctx) => ctx.repo.act(() => ctx.api.stage(ctx.facts.project.id, [target.change.path])),
   },
   {
@@ -47,7 +49,7 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     group: 'stage',
     opensDialog: true,
     label: () => 'Discard changes',
-    visible: (target) => !target.staged,
+    visible: (target) => !target.staged && !target.change.conflict,
     run: async (target, ctx) => {
       if (
         !ctx.settings.git.discardWithoutAsking &&

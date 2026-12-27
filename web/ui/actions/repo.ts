@@ -2,8 +2,9 @@ import type { FileChange } from '../../shared/model';
 import { confirmAction } from '../confirm';
 import type { Action, RepoFacts } from './types';
 
-const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified');
-const stagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked');
+const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict);
+const stagedOf = (changes: readonly FileChange[]) =>
+  changes.filter((c) => c.index !== 'unmodified' && c.worktree !== 'untracked' && !c.conflict);
 
 /** None of this file's labels depend on facts; stands in for one wherever a label is needed with no repository open. */
 export const EMPTY_REPO_FACTS: RepoFacts = {

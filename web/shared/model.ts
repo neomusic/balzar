@@ -100,12 +100,21 @@ export interface Settings {
   git: GitBehaviour;
   editor: EditorBehaviour;
   graph: GraphBehaviour;
+  /** Passed to `git mergetool --tool`; empty means whatever `merge.tool` says. */
+  mergeTool: string;
   globalIdentityImported: boolean;
   lastOpenedProjectId?: string;
 }
 
 export type ConflictKind =
   'both-modified' | 'both-added' | 'both-deleted' | 'added-by-us' | 'added-by-them' | 'deleted-by-us' | 'deleted-by-them';
+
+export type ConflictSide = 'ours' | 'theirs';
+
+/** How the open conflicts read on screen, plus the merge tool that can take them on (null when none can). */
+export interface ConflictContext extends Record<ConflictSide, string> {
+  mergeTool: string | null;
+}
 
 export interface FileChange {
   path: string;

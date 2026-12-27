@@ -25,6 +25,7 @@ function defaults(): StoreData {
       git: { ...GIT_DEFAULTS },
       editor: { ...EDITOR_DEFAULTS },
       graph: { ...GRAPH_DEFAULTS },
+      mergeTool: '',
       globalIdentityImported: false,
     },
   };

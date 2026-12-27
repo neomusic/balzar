@@ -22,6 +22,9 @@ export interface DiffFile {
   hunks: DiffHunk[];
 }
 
+/** An unmerged file diffs against both sides at once, with one marker column per side. */
+const COMBINED_FILE_HEADER = /^diff --(?:cc|combined) (.+)$/;
+const COMBINED_HUNK_HEADER = /^(@@@+) -(\d+)\S* .*\+(\d+)\S* @@@+ ?(.*)$/;
 const FILE_HEADER = /^diff --git a\/.+ b\/(.+)$/;
 const RENAME_FROM = /^rename from (.+)$/;
 const RENAME_TO = /^rename to (.+)$/;
@@ -34,13 +37,15 @@ export function parseDiff(text: string): DiffFile[] {
   let hunk: DiffHunk | null = null;
   let oldNo = 0;
   let newNo = 0;
+  let columns = 1;
 
   for (const line of text.split('\n')) {
-    const fileHeader = FILE_HEADER.exec(line);
+    const fileHeader = FILE_HEADER.exec(line) ?? COMBINED_FILE_HEADER.exec(line);
     if (fileHeader) {
       if (file) files.push(file);
       file = { path: fileHeader[1]!, status: 'modified', binary: false, hunks: [] };
       hunk = null;
+      columns = 1;
       continue;
     }
     if (!file) continue;
@@ -77,10 +82,20 @@ export function parseDiff(text: string): DiffFile[] {
       file.hunks.push(hunk);
       continue;
     }
-    if (!hunk || line.startsWith('\\')) continue;
+    const combinedHeader = COMBINED_HUNK_HEADER.exec(line);
+    if (combinedHeader) {
+      columns = combinedHeader[1]!.length - 1;
+      oldNo = Number(combinedHeader[2]);
+      newNo = Number(combinedHeader[3]);
+      hunk = { header: combinedHeader[4]!, oldStart: oldNo, newStart: newNo, lines: [] };
+      file.hunks.push(hunk);
+      continue;
+    }
+    if (!hunk || line.startsWith('\\') || !line) continue;
 
-    const marker = line[0];
-    const content = line.slice(1);
+    const markers = line.slice(0, columns);
+    const marker = markers.includes('+') ? '+' : markers.includes('-') ? '-' : line[0];
+    const content = line.slice(columns);
     if (marker === ' ') {
       hunk.lines.push({ type: 'context', oldNo, newNo, text: content });
       oldNo++;

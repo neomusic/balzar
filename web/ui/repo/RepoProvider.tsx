@@ -3,6 +3,7 @@ import { GitError } from '../../core/errors';
 import { native } from '../../core/native';
 import { windowTitle } from '../../core/windowTitle';
 import type {
+  ConflictContext,
   DirtyStrategy,
   Identity,
   OperationOutcome,
@@ -29,6 +30,11 @@ export interface RepoController {
   identity: Identity | undefined;
   /** Set only while HEAD is detached. */
   detached: SwitchPreview | null;
+  /** Set only while files are in conflict. */
+  conflict: ConflictContext | null;
+  /** The file open in the external merge tool, if any. */
+  mergingPath: string | null;
+  openMergeTool: (path: string) => Promise<void>;
   error: string | null;
   version: number;
   view: View;
@@ -56,6 +62,8 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const [overview, setOverview] = useState<RepoOverview | null>(null);
   const [repoIdentity, setRepoIdentity] = useState<RepoIdentity | null>(null);
   const [detached, setDetached] = useState<SwitchPreview | null>(null);
+  const [conflict, setConflict] = useState<ConflictContext | null>(null);
+  const [mergingPath, setMergingPath] = useState<string | null>(null);
   const [dialog, setDialog] = useState<RepoDialog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ kind: 'changes' });
@@ -64,9 +72,13 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const reload = useCallback(async () => {
     try {
       const [next, resolved] = await Promise.all([api.overview(project.id), api.repoIdentity(project.id)]);
-      const preview = next.status.detached ? await api.previewSwitch(project.id) : null;
+      const [preview, sides] = await Promise.all([
+        next.status.detached ? api.previewSwitch(project.id) : null,
+        next.status.changes.some((c) => c.conflict) ? api.conflictContext(project.id) : null,
+      ]);
       setOverview(next);
       setDetached(preview);
+      setConflict(sides);
       setRepoIdentity(resolved);
       setError(null);
       setVersion((v) => v + 1);
@@ -123,6 +135,22 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
     [act, notify],
   );
 
+  // Outside `act`: the tool can stay open for minutes, and the rest of the app must stay usable meanwhile.
+  const openMergeTool = useCallback(
+    async (path: string) => {
+      setMergingPath(path);
+      try {
+        await api.openMergeTool(project.id, path);
+      } catch (e) {
+        notify('error', e instanceof Error ? e.message : String(e));
+      } finally {
+        setMergingPath(null);
+        await reload();
+      }
+    },
+    [api, notify, project.id, reload],
+  );
+
   const runSwitch = useCallback(
     async (target: SwitchTarget, strategy: DirtyStrategy) => {
       const name = describeTarget(target);
@@ -162,6 +190,9 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       repoIdentity,
       identity,
       detached,
+      conflict,
+      mergingPath,
+      openMergeTool,
       error,
       version,
       view,
@@ -182,6 +213,9 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       repoIdentity,
       identity,
       detached,
+      conflict,
+      mergingPath,
+      openMergeTool,
       error,
       version,
       view,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { BalzarApi } from '../../../web/shared/api';
-import { EDITOR_DEFAULTS, GIT_DEFAULTS } from '../../../web/config';
+import { EDITOR_DEFAULTS, GIT_DEFAULTS, GRAPH_DEFAULTS } from '../../../web/config';
 import type { Branch, Commit, FileChange, Project, RepoOverview, Settings } from '../../../web/shared/model';
 import { buildMenu } from '../../../web/ui/actions/build';
 import { branchActions } from '../../../web/ui/actions/branch';
@@ -27,6 +27,8 @@ const settings: Settings = {
   cloneRoot: '/repos',
   git: GIT_DEFAULTS,
   editor: EDITOR_DEFAULTS,
+  graph: GRAPH_DEFAULTS,
+  mergeTool: '',
   globalIdentityImported: true,
 };
 
@@ -233,6 +235,21 @@ describe('working copy file menu', () => {
     const ignoreMenu = spec.find((item) => item.kind === 'submenu' && item.label === 'Ignore');
     const ids = idsOf(ignoreMenu && ignoreMenu.kind === 'submenu' ? ignoreMenu.items : []);
     expect(ids).not.toContain('file.ignore.extension');
+  });
+
+  test('a conflicted file offers its sides by name instead of Stage and Discard', () => {
+    const ctx = makeContext({ kind: 'merge' });
+    ctx.facts.conflict = { ours: 'main', theirs: 'feature', mergeTool: null };
+    const change = fileChange({ index: 'conflicted', worktree: 'conflicted', conflict: 'both-modified' });
+    const spec = run(fileActions, { kind: 'wc-file', change, staged: false }, ctx);
+    expect(spec.slice(0, 4)).toMatchObject([
+      { id: 'conflict.ours', label: 'Use main' },
+      { id: 'conflict.theirs', label: 'Use feature' },
+      { id: 'conflict.mergeTool', enabled: false },
+      { id: 'conflict.markResolved' },
+    ]);
+    expect(idsOf(spec)).not.toContain('file.stage');
+    expect(idsOf(spec)).not.toContain('file.discard');
   });
 
   test('hides Open and Reveal for a deleted file', () => {

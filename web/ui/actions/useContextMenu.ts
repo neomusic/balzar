@@ -22,6 +22,7 @@ export const useActionContext = (): ActionContext | null => {
         overview: repo.overview,
         currentBranch: repo.overview.status.detached ? null : repo.overview.status.branch,
         operation: repo.overview.operation,
+        conflict: repo.conflict,
         dirty: repo.overview.status.changes.length > 0,
         os: snapshot.os,
       },

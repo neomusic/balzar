@@ -4,6 +4,9 @@ import type {
   Commit,
   CommitSearchCriteria,
   CommitSearchResult,
+  ConflictContext,
+  ConflictKind,
+  ConflictSide,
   DirtyStrategy,
   GitVersion,
   Identity,
@@ -69,6 +72,12 @@ export interface BalzarApi {
   stashApply(projectId: string, index: number): Promise<void>;
   /** Closes the step in progress; `message` overrides the default for merge, squash, cherry-pick and revert. */
   continueOperation(projectId: string, message?: string): Promise<OperationOutcome>;
+  conflictContext(projectId: string): Promise<ConflictContext>;
+  resolveConflict(projectId: string, path: string, kind: ConflictKind, side: ConflictSide): Promise<void>;
+  /** Stages the paths. Without `force`, files that still hold conflict markers are returned and nothing is staged. */
+  markResolved(projectId: string, paths: string[], force?: boolean): Promise<string[]>;
+  /** Resolves once the external tool is closed, however long that takes. */
+  openMergeTool(projectId: string, path: string): Promise<void>;
   abortOperation(projectId: string): Promise<void>;
   /** Rebase, cherry-pick, revert and am only — merge and squash have no step to skip. */
   skipOperationStep(projectId: string): Promise<OperationOutcome>;

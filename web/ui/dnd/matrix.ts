@@ -44,6 +44,7 @@ export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: 
 
   if (payload.kind === 'files') {
     const change = facts.overview.status.changes.find((c) => c.path === payload.paths[0]);
+    if (change?.conflict) return [];
     if (change && payload.staged && target.kind === 'unstaged-area') {
       candidates.push({ actionId: 'file.unstage', target: { kind: 'wc-file', change, staged: true }, label: `Unstage ${change.path}` });
     }

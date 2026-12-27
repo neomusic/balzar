@@ -1,5 +1,15 @@
 import type { BalzarApi } from '../../shared/api';
-import type { Branch, Commit, FileChange, OperationInProgress, Project, RepoOverview, Settings, Stash } from '../../shared/model';
+import type {
+  Branch,
+  Commit,
+  ConflictContext,
+  FileChange,
+  OperationInProgress,
+  Project,
+  RepoOverview,
+  Settings,
+  Stash,
+} from '../../shared/model';
 import type { RepoController } from '../repo/RepoProvider';
 
 /** What was right-clicked (or dropped). Discriminated so each action declares exactly what it accepts. */
@@ -19,6 +29,8 @@ export interface RepoFacts {
   overview: RepoOverview;
   currentBranch: string | null;
   operation: OperationInProgress | null;
+  /** How the two sides of the open conflicts are called; absent when there are none. */
+  conflict?: ConflictContext | null;
   dirty: boolean;
   os: 'windows' | 'macos' | 'linux';
 }

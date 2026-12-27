@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react';
 import type { EditorBehaviour, GitBehaviour, GraphBehaviour, GitVersion, Settings as SettingsModel } from '../../shared/model';
+import type { OsKind } from '../../core/native';
 import { Button, Card, Checkbox, Field, Page, PageHeader, SectionTitle, Select, inputClass } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
 
 const MIN_GIT_VERSION = { major: 2, minor: 26 };
+
+const MERGE_TOOLS: { id: string; label: string; os?: OsKind }[] = [
+  { id: 'vscode', label: 'Visual Studio Code' },
+  { id: 'meld', label: 'Meld' },
+  { id: 'kdiff3', label: 'KDiff3' },
+  { id: 'p4merge', label: 'P4Merge' },
+  { id: 'bc', label: 'Beyond Compare' },
+  { id: 'opendiff', label: 'FileMerge', os: 'macos' },
+];
 
 const isOutdated = (version: GitVersion): boolean =>
   version.major < MIN_GIT_VERSION.major || (version.major === MIN_GIT_VERSION.major && version.minor < MIN_GIT_VERSION.minor);
@@ -85,6 +95,16 @@ export function Settings() {
               {isOutdated(gitVersion) && ` — Balzar needs at least ${MIN_GIT_VERSION.major}.${MIN_GIT_VERSION.minor}.`}
             </span>
           )}
+        </Field>
+        <Field label="Merge tool" hint="Opens files that are in conflict. Its command must be on PATH.">
+          <Select value={draft.mergeTool} onChange={(e) => set('mergeTool', e.target.value)}>
+            <option value="">Use Git configuration</option>
+            {MERGE_TOOLS.filter((t) => !t.os || t.os === snapshot.os).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field
           label="1Password SSH agent"
