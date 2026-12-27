@@ -26,6 +26,7 @@ import { FileDiff } from './Diff';
 import type { LinePicker } from './diff/LineSelection';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 import { useRepo } from './RepoProvider';
+import { SubmoduleNote } from './SubmoduleNote';
 
 const STATUS: Record<ChangeKind, { letter: string; className: string }> = {
   unmodified: { letter: '', className: '' },
@@ -164,6 +165,8 @@ export function WorkingCopy({
   const unstaged = useMemo(() => status.changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict), [status]);
   const conflicts = useMemo(() => status.changes.filter((c) => c.conflict), [status]);
   const selectedConflict = conflicts.some((c) => c.path === selection?.path);
+  const selectedChange = status.changes.find((c) => c.path === selection?.path);
+  const submodule = selectedChange?.submodule && overview?.submodules.find((s) => s.path === selectedChange.path);
 
   // Offers Git's own message for the step, and takes it back when the step is over, unless the user has written something.
   const prepared = conclude ? preparedMessage(operation?.message) : '';
@@ -236,7 +239,7 @@ export function WorkingCopy({
 
   const discardSelection = () => {
     if (onPickedLines('lines.discard')) return;
-    if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
+    if (selection && !selection.staged && !selectedConflict && !submodule) void discard(selection.path);
   };
 
   useHotkeys(
@@ -322,7 +325,7 @@ export function WorkingCopy({
           <Button
             small
             variant="danger"
-            disabled={!selection || selection.staged || selectedConflict}
+            disabled={!selection || selection.staged || selectedConflict || submodule !== undefined}
             title="Discard changes of the selected file"
             onClick={() => selection && discard(selection.path)}
           >
@@ -428,6 +431,7 @@ export function WorkingCopy({
           )}
         </PaneHeader>
         <PaneScroll>
+          {submodule && selection && <SubmoduleNote change={selectedChange!} submodule={submodule} staged={selection.staged} />}
           <FileDiff text={diff} picker={picker} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />
         </PaneScroll>
       </Pane>

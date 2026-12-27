@@ -21,6 +21,7 @@ const overview = (operation: RepoOverview['operation'] = null): RepoOverview => 
   operation,
   undoable: null,
   worktrees: [],
+  submodules: [],
 });
 
 const settings: Settings = {

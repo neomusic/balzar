@@ -4,7 +4,8 @@ import { snapshotFiles, type FilesSnapshot } from './undo';
 /** Throws away unstaged changes, and returns what the files held. */
 export const discardChanges = async (ctx: GitContext, gitDir: string, paths: readonly string[]): Promise<FilesSnapshot> => {
   const status = parseStatus(await git(ctx, ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--', ...paths]));
-  const changes = status.changes.filter((c) => c.worktree !== 'unmodified');
+  // What is in a submodule is up to that repository.
+  const changes = status.changes.filter((c) => c.worktree !== 'unmodified' && !c.submodule);
   const untracked = changes.filter((c) => c.worktree === 'untracked').map((c) => c.path);
   const tracked = changes.filter((c) => c.worktree !== 'untracked').map((c) => c.path);
 

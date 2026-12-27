@@ -1,6 +1,7 @@
 import type { RemoveWorktreeResult, Worktree } from '../shared/model';
 import { git, type GitContext } from './git';
 import { native } from './native';
+import { hasUnreachableHead } from './revisions';
 
 /** Where cherry-picks onto other branches happen, for a moment and out of sight. */
 const TEMPORARY = /[\\/]balzar[\\/]worktrees[\\/]/;
@@ -46,13 +47,11 @@ export const addWorktreeArgs = (path: string, branch: string, start?: string): s
 ];
 
 /** What removing it would lose for good; ignored files do not count, as for Git. */
-const contentsOf = async (ctx: GitContext, { path, branch }: Worktree): Promise<RemoveWorktreeResult> => {
+const contentsOf = async (ctx: GitContext, { path }: Worktree): Promise<RemoveWorktreeResult> => {
   const inside = { ...ctx, cwd: path };
   if (await git(inside, ['status', '--porcelain'])) return 'has-changes';
-  if (branch) return 'removed';
   // Its reflog goes with it, and with that the only way back to these commits.
-  const unreachable = await git(inside, ['rev-list', '-n1', 'HEAD', '--not', '--branches', '--tags', '--remotes']);
-  return unreachable ? 'has-commits' : 'removed';
+  return (await hasUnreachableHead(inside)) ? 'has-commits' : 'removed';
 };
 
 /** Unless forced, leaves alone a worktree with something in it that exists nowhere else, and says what. */

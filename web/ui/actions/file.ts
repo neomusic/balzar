@@ -52,7 +52,7 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     group: 'stage',
     opensDialog: true,
     label: () => 'Discard changes',
-    visible: (target) => !target.staged && !target.change.conflict,
+    visible: (target) => !target.staged && !target.change.conflict && !target.change.submodule,
     run: async (target, ctx) => {
       if (
         !ctx.settings.git.discardWithoutAsking &&
@@ -68,13 +68,21 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     },
   },
   {
+    id: 'file.openSubmodule',
+    target: 'wc-file',
+    group: 'stage',
+    label: () => 'Open submodule',
+    visible: ({ change }) => change.submodule !== undefined && change.worktree !== 'deleted',
+    run: ({ change }, ctx) => ctx.repo.openFolder(`${ctx.facts.project.path}/${change.path}`),
+  },
+  {
     id: 'file.stash',
     target: 'wc-file',
     group: 'stage',
     startsOperation: true,
     opensDialog: true,
     label: () => 'Stash this file',
-    visible: (target) => !target.change.conflict,
+    visible: (target) => !target.change.conflict && !target.change.submodule,
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'stash', paths: [target.change.path] }),
   },
   {
@@ -91,7 +99,7 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     target: 'wc-file',
     group: 'compare',
     label: () => 'Blame',
-    visible: (target) => isCommitted(target) && !target.change.conflict,
+    visible: (target) => isCommitted(target) && !target.change.conflict && !target.change.submodule,
     run: ({ change }, ctx) => {
       const gone = change.worktree === 'deleted' || change.index === 'deleted';
       ctx.repo.setView({ kind: 'blame', path: change.path, rev: gone ? 'HEAD' : undefined });
@@ -173,7 +181,7 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     target: 'wc-file',
     group: 'open',
     label: () => 'Open',
-    visible: (target) => target.change.worktree !== 'deleted',
+    visible: (target) => target.change.worktree !== 'deleted' && !target.change.submodule,
     run: (target, ctx) => ctx.repo.act(() => ctx.api.openFile(ctx.facts.project.id, target.change.path)),
   },
   {

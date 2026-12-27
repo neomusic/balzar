@@ -13,6 +13,7 @@ import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
+import { readSubmodules, updateSubmodulesArgs } from './submodules';
 import { addWorktreeArgs, listWorktrees, lockWorktree, removeWorktree } from './worktrees';
 import { readMergeFile, saveMergeFile } from './mergeFile';
 import {
@@ -361,7 +362,8 @@ export const createService = (store: Store): BalzarApi => {
           readOverview(repoCtx(projectId), await gitDirFor(projectId)),
           worktreesOf(projectId),
         ]);
-        return { ...overview, worktrees, undoable: overview.operation ? null : journal.latest(projectId, overview.status) };
+        const submodules = await readSubmodules(repoCtx(projectId), overview.status.changes);
+        return { ...overview, worktrees, submodules, undoable: overview.operation ? null : journal.latest(projectId, overview.status) };
       } catch (e) {
         gitDirs.delete(projectId);
         throw e;
@@ -725,6 +727,13 @@ export const createService = (store: Store): BalzarApi => {
     },
 
     lockWorktree: (projectId, path, locked) => lockWorktree(repoCtx(projectId), path, locked),
+
+    updateSubmodules: async (projectId, paths) => {
+      const ctx = await networkCtx(projectId);
+      const { changes } = parseStatus(await git(ctx, ['status', '--porcelain=v2', '-z', '--untracked-files=no']));
+      const chosen = (await readSubmodules(ctx, changes)).filter((s) => paths.includes(s.path));
+      return network('Update submodules', ctx, await updateSubmodulesArgs(ctx, chosen));
+    },
 
     linkedProject: async (projectId, path) => {
       const { identityId, accountId } = store.project(projectId);

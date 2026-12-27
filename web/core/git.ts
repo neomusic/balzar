@@ -142,6 +142,8 @@ export const parseStatus = (raw: string): RepoStatus => {
         index: kind === 'u' ? 'conflicted' : (CHANGE_CODES[xy[0]!] ?? 'modified'),
         worktree: kind === 'u' ? 'conflicted' : (CHANGE_CODES[xy[1]!] ?? 'modified'),
       };
+      const [isSubmodule, moved, ...edits] = parts[2]!;
+      if (isSubmodule === 'S') change.submodule = { moved: moved === 'C', dirty: edits.some((flag) => flag !== '.') };
       if (kind === 'u') change.conflict = CONFLICT_CODES[xy] ?? 'both-modified';
       if (kind === '2') change.origPath = entries[++i];
       status.changes.push(change);
@@ -262,7 +264,10 @@ export const parseStashes = (raw: string): Stash[] =>
       return { ref, sha, date, message, index: Number(/\{(\d+)\}/.exec(ref)?.[1] ?? 0) };
     });
 
-export const readOverview = async (ctx: GitContext, gitDir: string): Promise<Omit<RepoOverview, 'undoable' | 'worktrees'>> => {
+export const readOverview = async (
+  ctx: GitContext,
+  gitDir: string,
+): Promise<Omit<RepoOverview, 'undoable' | 'worktrees' | 'submodules'>> => {
   const [status, branches, remotes, tags, stashes, remoteConfig, operation] = await Promise.all([
     git(ctx, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
     git(ctx, [

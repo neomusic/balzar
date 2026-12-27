@@ -17,6 +17,7 @@ import type {
   SwitchTarget,
 } from '../../shared/model';
 import { describeTarget } from '../../shared/switchTarget';
+import { outdated } from '../actions/submodule';
 import { useApp } from '../context';
 
 export type View =
@@ -94,6 +95,15 @@ export interface RepoController {
 const wouldOverwrite = (error: unknown): boolean =>
   error instanceof GitError && (error.code === 'local-changes-overwritten' || error.code === 'untracked-overwritten');
 
+/** Submodules left behind by something that moved this repository to other commits. */
+const newlyOutdated = (before: RepoOverview, after: RepoOverview): string[] => {
+  const fine = new Set(before.submodules.filter((s) => !outdated([s]).length).map((s) => s.path));
+  const known = new Set(before.submodules.map((s) => s.path));
+  return outdated(after.submodules)
+    .map((s) => s.path)
+    .filter((path) => fine.has(path) || !known.has(path));
+};
+
 const Ctx = createContext<RepoController | null>(null);
 
 export const RepoProvider = ({
@@ -121,6 +131,8 @@ export const RepoProvider = ({
 
   const latestUndoable = useRef(0);
   const undoRef = useRef<() => Promise<void>>(async () => {});
+  const lastOverview = useRef<RepoOverview | null>(null);
+  const updateRef = useRef<(paths: string[]) => Promise<void>>(async () => {});
 
   const load = useCallback(async (): Promise<RepoOverview | null> => {
     try {
@@ -130,6 +142,7 @@ export const RepoProvider = ({
         next.status.changes.some((c) => c.conflict) ? api.conflictContext(project.id) : null,
       ]);
       setOverview(next);
+      lastOverview.current = next;
       setDetached(preview);
       setConflict(sides);
       setRepoIdentity(resolved);
@@ -163,11 +176,20 @@ export const RepoProvider = ({
   const act = useCallback(
     async <T,>(action: () => Promise<T>, success?: string | ((result: T) => string | null)) => {
       const known = latestUndoable.current;
+      const before = lastOverview.current;
       const outcome = await attempt(async () => ({ result: await action() }));
-      const undoable = (await load())?.undoable;
+      const next = await load();
+      const undoable = next?.undoable;
       const isNew = undoable ? undoable.id > known : false;
       if (!outcome) return undefined;
       const text = typeof success === 'function' ? success(outcome.result) : success;
+      const behind = before && next && before.status.head !== next.status.head ? newlyOutdated(before, next) : [];
+      if (behind.length) {
+        notify('info', `${behind.join(', ')}: another commit is recorded now`, {
+          label: 'Update submodules',
+          run: () => void updateRef.current(behind),
+        });
+      }
       if (text) notify('success', text, isNew ? { label: 'Undo', run: () => void undoRef.current() } : undefined);
       return outcome.result;
     },
@@ -197,6 +219,8 @@ export const RepoProvider = ({
     },
     [act, notify],
   );
+
+  updateRef.current = (paths) => network('Update submodules', () => api.updateSubmodules(project.id, paths));
 
   const operate = useCallback(
     async (label: string, action: () => Promise<OperationOutcome>) => {

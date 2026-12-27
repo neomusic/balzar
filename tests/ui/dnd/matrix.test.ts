@@ -36,6 +36,7 @@ const facts = (overrides: Partial<RepoOverview> = {}, operation: RepoOverview['o
     operation,
     undoable: null,
     worktrees: [],
+    submodules: [],
     ...overrides,
   },
   currentBranch: 'main',

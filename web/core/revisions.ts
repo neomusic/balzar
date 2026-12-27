@@ -13,3 +13,7 @@ export const verifyCommit = async (ctx: GitContext, rev: string): Promise<string
 
 export const isAncestor = async (ctx: GitContext, ancestor: string, descendant: string): Promise<boolean> =>
   (await gitRaw(ctx, ['merge-base', '--is-ancestor', ancestor, descendant])).code === 0;
+
+/** Whether HEAD holds commits that would be out of reach once it moves elsewhere. */
+export const hasUnreachableHead = async (ctx: GitContext): Promise<boolean> =>
+  (await git(ctx, ['rev-list', '-n1', 'HEAD', '--not', '--branches', '--tags', '--remotes'])) !== '';

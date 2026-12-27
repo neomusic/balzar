@@ -11,6 +11,7 @@ import type {
   RepoOverview,
   Settings,
   Stash,
+  Submodule,
   Worktree,
 } from '../../shared/model';
 import type { ToastAction } from '../context';
@@ -28,6 +29,7 @@ export type Target =
   | { kind: 'commit-file'; hash: string; path: string; deleted: boolean; currentPath?: string }
   | { kind: 'stash'; stash: Stash }
   | { kind: 'worktree'; worktree: Worktree }
+  | { kind: 'submodule'; submodule: Submodule }
   /** One branch dropped onto another. */
   | { kind: 'branch-pair'; source: string; into: string }
   /** Commits dropped onto a branch. */

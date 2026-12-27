@@ -4,6 +4,7 @@ import { branchActions } from './branch';
 import { onBranch } from './build';
 import { commitActions } from './commit';
 import { savePatch } from './patch';
+import { updateAllSubmodules } from './submodule';
 import { openRepository } from './web';
 import type { Action, RepoFacts, TargetOf } from './types';
 
@@ -21,6 +22,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
     tags: [],
     stashes: [],
     worktrees: [],
+    submodules: [],
     operation: null,
     undoable: null,
   },
@@ -307,6 +309,7 @@ export const repoActions: readonly Action<'repo'>[] = [
       await ctx.repo.act(() => ctx.api.discard(ctx.facts.project.id, paths), 'Changes discarded');
     },
   },
+  updateAllSubmodules,
   openRepository,
   {
     id: 'repo.reveal',

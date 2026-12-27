@@ -259,6 +259,25 @@ export const Sidebar = () => {
           />
         ))}
 
+      {(overview?.submodules.length ?? 0) > 0 && <SidebarGroup>Submodules</SidebarGroup>}
+      {overview?.submodules.map((s) => (
+        <SidebarItem
+          key={s.path}
+          icon="layers"
+          label={s.path.split('/').at(-1)!}
+          title={`${s.path}\n${s.url}`}
+          onDoubleClick={() => s.state !== 'missing' && void openFolder(`${project.path}/${s.path}`)}
+          onContextMenu={openMenu({ kind: 'submodule', submodule: s })}
+          trailing={
+            (s.state !== 'current' || s.dirty) && (
+              <span className="text-xs text-faint">
+                {{ missing: 'not downloaded', moved: 'moved', conflict: 'conflict', current: 'changed' }[s.state]}
+              </span>
+            )
+          }
+        />
+      ))}
+
       {(overview?.stashes.length ?? 0) > 0 && <SidebarGroup>Stashes</SidebarGroup>}
       {overview?.stashes.map((s) => (
         <SidebarItem

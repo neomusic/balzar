@@ -199,6 +199,8 @@ export interface BalzarApi {
   /** Unless forced, does nothing if something in there exists nowhere else. */
   removeWorktree(projectId: string, path: string, force: boolean): Promise<RemoveWorktreeResult>;
   lockWorktree(projectId: string, path: string, locked: boolean): Promise<void>;
+  /** Brings them to the commits this repository records. */
+  updateSubmodules(projectId: string, paths: string[]): Promise<string>;
   /** The project for a folder that belongs to this one, added with the same identity and account if it is new. */
   linkedProject(projectId: string, path: string): Promise<Project>;
   openExternal(url: string): Promise<void>;

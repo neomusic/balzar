@@ -66,7 +66,7 @@ export interface Project {
   accountId?: string;
   addedAt: string;
   lastOpenedAt?: string;
-  /** The project it was opened from, for a worktree of its. */
+  /** The project it was opened from, for a worktree or a submodule of its. */
   parentId?: string;
 }
 
@@ -134,6 +134,8 @@ export interface FileChange {
   worktree: ChangeKind;
   /** Set only for unmerged entries. */
   conflict?: ConflictKind;
+  /** Set for a submodule: at another commit than the one staged, and with changes of its own. */
+  submodule?: { moved: boolean; dirty: boolean };
 }
 
 export type ChangeKind = 'unmodified' | 'modified' | 'added' | 'deleted' | 'renamed' | 'copied' | 'untracked' | 'conflicted' | 'typechange';
@@ -503,6 +505,16 @@ export interface UndoableAction {
   label: string;
 }
 
+/** A repository inside this one, which records the commit it should be at. */
+export interface Submodule {
+  path: string;
+  /** As written in .gitmodules, so possibly relative to this repository's own. */
+  url: string;
+  /** `missing` is one that was never downloaded, `moved` one at another commit than recorded. */
+  state: 'current' | 'moved' | 'missing' | 'conflict';
+  dirty: boolean;
+}
+
 /** A folder with a branch of the repository checked out in it. */
 export interface Worktree {
   path: string;
@@ -526,6 +538,7 @@ export interface RepoOverview {
   tags: string[];
   stashes: Stash[];
   worktrees: Worktree[];
+  submodules: Submodule[];
   operation: OperationInProgress | null;
   undoable: UndoableAction | null;
 }
