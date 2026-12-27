@@ -12,7 +12,8 @@ import type {
   RepoStatus,
 } from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
-import { useContextMenu } from '../actions/useContextMenu';
+import { linesActions } from '../actions/lines';
+import { useActionContext, useContextMenu } from '../actions/useContextMenu';
 import { Badge, Button, Checkbox, Empty, StatusDot, inputClass } from '../components';
 import { confirmAction } from '../confirm';
 import { useApp } from '../context';
@@ -22,6 +23,7 @@ import { useDropTarget } from '../dnd/useDropTarget';
 import { Icon } from '../icons';
 import { ConflictSection } from './ConflictSection';
 import { FileDiff } from './Diff';
+import type { LinePicker } from './diff/LineSelection';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 import { useRepo } from './RepoProvider';
 
@@ -58,6 +60,9 @@ interface Selection {
   path: string;
   staged: boolean;
 }
+
+const NO_LINES: ReadonlySet<string> = new Set();
+const NOTHING_SHOWN = { diff: '', lines: NO_LINES };
 
 function MessageHints({ message, editor }: { message: string; editor: EditorBehaviour }) {
   const check = checkMessage(message, editor);
@@ -147,7 +152,8 @@ export function WorkingCopy({
   const keepsMessage = operation?.kind === 'rebase';
   const { git, editor } = snapshot.settings;
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [diff, setDiff] = useState('');
+  const [{ diff, lines }, setShown] = useState(NOTHING_SHOWN);
+  const ctx = useActionContext();
   const [message, setMessage] = useState('');
   const [amend, setAmend] = useState(false);
 
@@ -177,6 +183,8 @@ export function WorkingCopy({
       : 'No Git identity for this folder';
 
   useEffect(() => {
+    // Lines are picked by position, so a different diff drops them.
+    const setDiff = (text: string) => setShown((shown) => (shown.diff === text ? shown : { diff: text, lines: NO_LINES }));
     if (!selection) return setDiff('');
     let live = true;
     api.fileDiff(project.id, selection.path, selection.staged).then(
@@ -202,18 +210,44 @@ export function WorkingCopy({
     await act(() => api.discard(project.id, [path]), 'Changes discarded');
   };
 
+  const untracked = selection !== null && unstaged.some((c) => c.path === selection.path && c.worktree === 'untracked');
+  const picker: LinePicker | undefined =
+    selection && !selectedConflict && !untracked
+      ? {
+          lines,
+          onChange: (next) => setShown({ diff, lines: next }),
+          target: (picked, hunk = false) => ({
+            kind: 'lines',
+            selection: { path: selection.path, diff, lines: picked },
+            staged: selection.staged,
+            hunk,
+          }),
+        }
+      : undefined;
+
+  /** Runs an action on the picked lines; false when there are none, and the key is for the file. */
+  const onPickedLines = (id: 'lines.stage' | 'lines.unstage' | 'lines.discard'): boolean => {
+    if (!picker || !ctx || lines.size === 0) return false;
+    const target = picker.target([...lines]);
+    const action = linesActions.find((a) => a.id === id && a.visible?.(target, ctx.facts));
+    if (!busy) void action?.run?.(target, ctx);
+    return true;
+  };
+
+  const discardSelection = () => {
+    if (onPickedLines('lines.discard')) return;
+    if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
+  };
+
   useHotkeys(
     {
       ' ': () => {
-        if (!selection || selectedConflict) return;
+        if (!selection || selectedConflict || onPickedLines(selection.staged ? 'lines.unstage' : 'lines.stage')) return;
         void act(() => (selection.staged ? api.unstage(project.id, [selection.path]) : api.stage(project.id, [selection.path])));
       },
-      Backspace: () => {
-        if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
-      },
-      Delete: () => {
-        if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
-      },
+      Backspace: discardSelection,
+      Delete: discardSelection,
+      Escape: () => setShown({ diff, lines: NO_LINES }),
     },
     status.changes.length > 0,
   );
@@ -394,7 +428,7 @@ export function WorkingCopy({
           )}
         </PaneHeader>
         <PaneScroll>
-          <FileDiff text={diff} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />
+          <FileDiff text={diff} picker={picker} empty={selection ? 'No textual changes' : 'Select a file to see its changes'} />
         </PaneScroll>
       </Pane>
     </Split>

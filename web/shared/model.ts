@@ -355,6 +355,16 @@ export interface ForcePushPreview {
   overwritten: Commit[];
 }
 
+export type LineAction = 'stage' | 'unstage' | 'discard';
+
+export interface LineSelection {
+  path: string;
+  /** The diff as it was shown; it must still be current when the action runs. */
+  diff: string;
+  /** `hunk:line` positions of the picked changes. */
+  lines: string[];
+}
+
 export interface CompareRequest {
   from: string;
   /** Null for the working copy. */

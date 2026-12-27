@@ -8,6 +8,7 @@ import { atLeast, parseGitVersion } from './capabilities';
 import { compare, compareCommits } from './compare';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
+import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { fetchArgs, pullArgs } from './commands';
 import {
   absoluteGitDir,
@@ -315,7 +316,7 @@ export const createService = (store: Store): BalzarApi => {
 
     fileDiff: async (projectId, path, staged) => {
       const ctx = repoCtx(projectId);
-      const diff = await git(ctx, ['diff', '--no-ext-diff', ...(staged ? ['--cached'] : []), '--find-renames', '--', path]);
+      const diff = await readFileDiff(ctx, path, staged);
       if (diff || staged) return diff;
       const nullDevice = platform().os === 'windows' ? 'NUL' : '/dev/null';
       return git(ctx, ['diff', '--no-index', '--', nullDevice, path], { allowFailure: true });
@@ -339,6 +340,14 @@ export const createService = (store: Store): BalzarApi => {
       const ctx = repoCtx(projectId);
       const files = await discardChanges(ctx, await gitDirFor(projectId), paths);
       await journal.recordFiles(projectId, ctx, `Discard ${paths.length === 1 ? paths[0] : `${paths.length} files`}`, files);
+    },
+
+    applyLines: async (projectId, selection, action) => {
+      const ctx = repoCtx(projectId);
+      if (action === 'stage') return stageLines(ctx, selection);
+      if (action === 'unstage') return unstageLines(ctx, selection);
+      const files = await discardLines(ctx, await gitDirFor(projectId), selection);
+      await journal.recordFiles(projectId, ctx, `Discard part of ${selection.path}`, files);
     },
 
     commit: async (projectId, message, amend, allowEmpty = false) => {

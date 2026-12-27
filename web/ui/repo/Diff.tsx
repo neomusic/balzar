@@ -3,7 +3,9 @@ import { StatusDot } from '../components';
 import { cx } from '../cx';
 import { Icon } from '../icons';
 import { highlightLine, langForPath, type HighlightSpan, type SpanKind } from './diff/highlight';
-import { parseDiff, type DiffFile, type DiffHunk, type DiffLine, type DiffStatus } from './diff/parseDiff';
+import { parseDiff, type DiffFile, type DiffHunk, type DiffLine, type DiffStatus } from '../../shared/diff/parseDiff';
+import { splitsByLine } from '../../shared/diff/selection';
+import { HunkActions, LineSelection, useLineMenu, useLineSelection, type LinePicker } from './diff/LineSelection';
 import { isPair, pairLines, wordDiff, type Span } from './diff/wordDiff';
 
 const MAX_LINES = 4000;
@@ -111,40 +113,61 @@ function LineContent({
   );
 }
 
-function LineRow({ line, lang, wordSpans }: { line: DiffLine; lang: string | null; wordSpans?: Span[] }) {
+const LineRow = ({ line, id, lang, wordSpans }: { line: DiffLine; id: string; lang: string | null; wordSpans?: Span[] }) => {
+  const selection = useLineSelection();
+  const pickable = selection !== null && line.type !== 'context';
+  const picked = pickable && selection.lines.has(id);
   return (
-    <div className={cx('grid grid-cols-[40px_40px_1fr]', LINE_BG[line.type])}>
-      <span className="pr-2 text-right font-mono text-xs text-faint select-none">{line.oldNo ?? ''}</span>
-      <span className="pr-2 text-right font-mono text-xs text-faint select-none">{line.newNo ?? ''}</span>
+    <div
+      data-line={id}
+      className={cx('grid grid-cols-[80px_1fr]', LINE_BG[line.type], picked && 'shadow-[inset_3px_0_0_var(--color-accent-2)]')}
+      onPointerEnter={() => selection?.extend(id)}
+    >
+      <span
+        className={cx(
+          'grid grid-cols-2 text-right font-mono text-xs select-none',
+          picked ? 'bg-accent-2/25 text-fg' : 'text-faint',
+          pickable && !picked && 'hover:bg-accent-2/15',
+          pickable && 'cursor-pointer',
+        )}
+        onPointerDown={pickable ? (event) => selection.start(event, id) : undefined}
+      >
+        <span className="pr-2">{line.oldNo ?? ''}</span>
+        <span className="pr-2">{line.newNo ?? ''}</span>
+      </span>
       <span className="px-2 font-mono text-xs leading-[1.55] whitespace-pre">
         <LineContent text={line.text} lang={lang} wordSpans={wordSpans ?? null} lineType={line.type} />
       </span>
     </div>
   );
-}
+};
 
-function HunkView({ hunk, lang }: { hunk: DiffHunk; lang: string | null }) {
-  const rows = pairLines(hunk.lines);
+const HunkView = ({ hunk, index, lang }: { hunk: DiffHunk; index: number; lang: string | null }) => {
+  const openMenu = useLineMenu(index);
+  const ids = new Map(hunk.lines.map((line, l) => [line, `${index}:${l}`]));
+  const row = (line: DiffLine, wordSpans?: Span[]) => {
+    const id = ids.get(line)!;
+    return <LineRow key={id} line={line} id={id} lang={lang} wordSpans={wordSpans} />;
+  };
   return (
-    <div className="mt-2.5">
-      <div className="border-y border-line bg-accent-2/5 px-3.5 py-1 font-mono text-xs text-accent-2">
-        @@ -{hunk.oldStart} +{hunk.newStart} @@ {hunk.header}
+    <div
+      className="group mt-2.5"
+      onContextMenu={openMenu && ((event) => openMenu(event, (event.target as Element).closest<HTMLElement>('[data-line]')?.dataset.line))}
+    >
+      <div className="flex min-h-[30px] items-center gap-3 border-y border-line bg-accent-2/5 px-3.5 font-mono text-xs text-accent-2">
+        <span className="min-w-0 flex-1 truncate">
+          @@ -{hunk.oldStart} +{hunk.newStart} @@ {hunk.header}
+        </span>
+        <HunkActions index={index} />
       </div>
-      {rows.map((row, i) => {
-        if (isPair(row)) {
-          const { oldSpans, newSpans } = wordDiff(row.del.text, row.add.text);
-          return (
-            <div key={i}>
-              <LineRow line={row.del} lang={lang} wordSpans={oldSpans} />
-              <LineRow line={row.add} lang={lang} wordSpans={newSpans} />
-            </div>
-          );
-        }
-        return <LineRow key={i} line={row} lang={lang} />;
+      {pairLines(hunk.lines).map((entry) => {
+        if (!isPair(entry)) return row(entry);
+        const { oldSpans, newSpans } = wordDiff(entry.del.text, entry.add.text);
+        return [row(entry.del, oldSpans), row(entry.add, newSpans)];
       })}
     </div>
   );
-}
+};
 
 function FileDiffBody({ file }: { file: DiffFile }) {
   const lang = langForPath(file.path);
@@ -152,7 +175,7 @@ function FileDiffBody({ file }: { file: DiffFile }) {
   return (
     <div className="pb-4">
       {file.hunks.map((hunk, i) => (
-        <HunkView key={i} hunk={hunk} lang={lang} />
+        <HunkView key={i} hunk={hunk} index={i} lang={lang} />
       ))}
     </div>
   );
@@ -173,19 +196,26 @@ function Truncated({ count }: { count: number }) {
   return <div className="px-3.5 py-2 text-faint">… {count} more lines not shown</div>;
 }
 
-export function FileDiff({ text, empty }: { text: string; empty: string }) {
+/** With a `picker`, chunks and lines can be acted on, as long as the whole diff is shown. */
+export const FileDiff = ({ text, empty, picker }: { text: string; empty: string; picker?: LinePicker }) => {
   const { text: capped, truncated } = capText(text);
-  const files = parseDiff(capped);
-  const file = files[0];
+  const file = parseDiff(capped)[0];
   if (!file) return <div className="grid h-full place-items-center p-12 text-muted">{empty}</div>;
+  const body = <FileDiffBody file={file} />;
   return (
     <div className="pt-1.5">
       <StatsLine file={file} />
-      <FileDiffBody file={file} />
+      {picker && !truncated && splitsByLine(file) ? (
+        <LineSelection file={file} picker={picker}>
+          {body}
+        </LineSelection>
+      ) : (
+        body
+      )}
       <Truncated count={truncated} />
     </div>
   );
-}
+};
 
 export function CommitDiff({ text, empty }: { text: string; empty: string }) {
   const { text: capped, truncated } = capText(text);

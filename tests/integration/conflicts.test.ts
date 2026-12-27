@@ -7,7 +7,7 @@ import { native } from '../../web/core/native';
 import { continueOperation } from '../../web/core/operations';
 import { parseOperation } from '../../web/core/repoState';
 import type { ConflictSide } from '../../web/shared/model';
-import { parseDiff } from '../../web/ui/repo/diff/parseDiff';
+import { parseDiff } from '../../web/shared/diff/parseDiff';
 import { makeRepo } from './harness';
 
 let ctx: GitContext;

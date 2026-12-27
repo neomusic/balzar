@@ -14,6 +14,8 @@ type HeadUndo = 'soft' | 'mixed' | 'keep' | 'hard' | 'switch';
 /** Files as they were in the working copy, held as a tree so that no ref or log ever shows them. */
 export interface FilesSnapshot {
   tree: string;
+  /** What the action left behind. */
+  after: string;
   paths: string[];
 }
 
@@ -54,6 +56,28 @@ const takeSnapshot = async (ctx: GitContext): Promise<Snapshot> => {
     .filter(Boolean)
     .map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)] as const);
   return { branch: branch.trim() || null, head, stashes: new Map(stashes), branches: new Map(branches) };
+};
+
+/**
+ * The files' contents as a tree. It goes through an index of its own, reused every time, because the
+ * user's must not notice. Unlike `git add`, `update-index` takes ignored files and missing ones.
+ */
+const treeOf = async (ctx: GitContext, gitDir: string, paths: readonly string[]): Promise<string> => {
+  const scratch: GitContext = { ...ctx, env: { ...ctx.env, GIT_INDEX_FILE: `${gitDir}/balzar-undo.index` } };
+  await git(scratch, ['read-tree', '--empty']);
+  if (paths.length) await git(scratch, ['update-index', '--add', '--remove', '--', ...paths]);
+  return (await git(scratch, ['write-tree'])).trim();
+};
+
+export const snapshotFiles = async (
+  ctx: GitContext,
+  gitDir: string,
+  paths: string[],
+  action: () => Promise<void>,
+): Promise<FilesSnapshot> => {
+  const tree = await treeOf(ctx, gitDir, paths);
+  await action();
+  return { tree, after: await treeOf(ctx, gitDir, paths), paths };
 };
 
 const movedBranches = ({ before, after }: Entry): string[] =>
@@ -104,7 +128,8 @@ const revert = async (ctx: GitContext, gitDir: string, entry: Entry): Promise<vo
     now.head === after.head &&
     now.branch === after.branch &&
     moved.every((name) => now.branches.get(name)?.sha === after.branches.get(name)?.sha) &&
-    (!stashesMoved || [...now.stashes.keys()].join() === [...after.stashes.keys()].join());
+    (!stashesMoved || [...now.stashes.keys()].join() === [...after.stashes.keys()].join()) &&
+    (!files || (await treeOf(ctx, gitDir, files.paths)) === files.after);
   if (!untouched) throw new Error(`The repository has changed since "${entry.label}", so it can no longer be undone`);
   if (uncommitted) {
     const status = parseStatus(await git(ctx, ['status', '--porcelain=v2', '-z', '--untracked-files=no']));

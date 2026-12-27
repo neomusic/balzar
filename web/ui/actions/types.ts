@@ -4,6 +4,7 @@ import type {
   Commit,
   ConflictContext,
   FileChange,
+  LineSelection,
   OperationInProgress,
   Project,
   RepoOverview,
@@ -18,6 +19,8 @@ export type Target =
   | { kind: 'branch'; branch: Branch }
   | { kind: 'tag'; name: string }
   | { kind: 'wc-file'; change: FileChange; staged: boolean }
+  /** Some changes of one file's diff; `hunk` when they are exactly a whole chunk. */
+  | { kind: 'lines'; selection: LineSelection; staged: boolean; hunk: boolean }
   | { kind: 'stash'; stash: Stash }
   /** One branch dropped onto another. */
   | { kind: 'branch-pair'; source: string; into: string }

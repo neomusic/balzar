@@ -5,6 +5,8 @@ export interface DiffLine {
   oldNo?: number;
   newNo?: number;
   text: string;
+  /** The last line of its side, with no newline after it. */
+  noNewline?: boolean;
 }
 
 export interface DiffHunk {
@@ -19,6 +21,8 @@ export interface DiffFile {
   origPath?: string;
   status: DiffStatus;
   binary: boolean;
+  /** Everything before the first hunk, as Git wrote it. */
+  header: string[];
   hunks: DiffHunk[];
 }
 
@@ -43,12 +47,13 @@ export function parseDiff(text: string): DiffFile[] {
     const fileHeader = FILE_HEADER.exec(line) ?? COMBINED_FILE_HEADER.exec(line);
     if (fileHeader) {
       if (file) files.push(file);
-      file = { path: fileHeader[1]!, status: 'modified', binary: false, hunks: [] };
+      file = { path: fileHeader[1]!, status: 'modified', binary: false, header: [line], hunks: [] };
       hunk = null;
       columns = 1;
       continue;
     }
     if (!file) continue;
+    if (!hunk && !line.startsWith('@@') && line) file.header.push(line);
 
     if (line.startsWith('new file mode')) {
       file.status = 'added';
@@ -91,7 +96,12 @@ export function parseDiff(text: string): DiffFile[] {
       file.hunks.push(hunk);
       continue;
     }
-    if (!hunk || line.startsWith('\\') || !line) continue;
+    if (hunk && line.startsWith('\\')) {
+      const last = hunk.lines.at(-1);
+      if (last) last.noNewline = true;
+      continue;
+    }
+    if (!hunk || !line) continue;
 
     const markers = line.slice(0, columns);
     const marker = markers.includes('+') ? '+' : markers.includes('-') ? '-' : line[0];

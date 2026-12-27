@@ -10,11 +10,13 @@ import type {
   ConflictKind,
   ConflictSide,
   DirtyStrategy,
-  GitVersion,
   ForcePushPreview,
+  GitVersion,
   HistoryPage,
   HistoryQuery,
   Identity,
+  LineAction,
+  LineSelection,
   MergeOptions,
   MergePreview,
   OnePasswordStatus,
@@ -72,6 +74,8 @@ export interface BalzarApi {
   stage(projectId: string, paths: string[]): Promise<void>;
   unstage(projectId: string, paths: string[]): Promise<void>;
   discard(projectId: string, paths: string[]): Promise<void>;
+  /** Acts on single changes of a file: staged ones for `unstage`, unstaged ones otherwise. */
+  applyLines(projectId: string, selection: LineSelection, action: LineAction): Promise<void>;
   commit(projectId: string, message: string, amend: boolean, allowEmpty?: boolean): Promise<void>;
   previewSwitch(projectId: string): Promise<SwitchPreview>;
   /** Rejects with a `GitError` when `bring` would overwrite local changes; nothing has moved by then. */

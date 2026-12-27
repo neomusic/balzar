@@ -30,7 +30,8 @@ export const PANE_HOTKEYS: readonly PaneHotkey[] = [
   { context: 'History', key: '↑ / ↓', description: 'Move the commit selection' },
   { context: 'History', key: 'Shift+↑ / ↓', description: 'Extend the commit selection' },
   { context: 'History', key: 'CmdOrCtrl+A', description: 'Select every loaded commit' },
-  { context: 'Working Copy', key: 'Space', description: 'Stage or unstage the selected file' },
-  { context: 'Working Copy', key: 'Backspace / Delete', description: 'Discard the selected file (with confirmation)' },
+  { context: 'Working Copy', key: 'Space', description: 'Stage or unstage the selected lines, or the file' },
+  { context: 'Working Copy', key: 'Backspace / Delete', description: 'Discard the selected lines, or the file (with confirmation)' },
+  { context: 'Working Copy', key: 'Esc', description: 'Clear the selected lines' },
   { context: 'Everywhere', key: 'Esc', description: 'Close the open dialog' },
 ];

@@ -1,4 +1,4 @@
-import type { DiffLine } from './parseDiff';
+import type { DiffLine } from '../../../shared/diff/parseDiff';
 
 export interface Span {
   text: string;

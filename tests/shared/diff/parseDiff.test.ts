@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseDiff } from '../../../../web/ui/repo/diff/parseDiff';
+import { parseDiff } from '../../../web/shared/diff/parseDiff';
 
 describe('parseDiff', () => {
   test('parses a modified file with context, additions and deletions', () => {
@@ -16,7 +16,7 @@ describe('parseDiff', () => {
       ' line4',
     ].join('\n');
 
-    expect(parseDiff(text)).toEqual([
+    expect(parseDiff(text)).toMatchObject([
       {
         path: 'src/foo.ts',
         status: 'modified',
@@ -79,7 +79,7 @@ describe('parseDiff', () => {
     const files = parseDiff(text);
 
     expect(files[0]).toMatchObject({ path: 'src/old.ts', status: 'deleted' });
-    expect(files[0].hunks[0].lines).toEqual([
+    expect(files[0].hunks[0].lines).toMatchObject([
       { type: 'del', oldNo: 1, text: 'bye' },
       { type: 'del', oldNo: 2, text: 'world' },
     ]);
@@ -102,7 +102,7 @@ describe('parseDiff', () => {
     const files = parseDiff(text);
 
     expect(files[0]).toMatchObject({ path: 'src/new.ts', origPath: 'src/old.ts', status: 'renamed' });
-    expect(files[0].hunks[0].lines).toEqual([
+    expect(files[0].hunks[0].lines).toMatchObject([
       { type: 'del', oldNo: 1, text: 'old content' },
       { type: 'add', newNo: 1, text: 'new content' },
     ]);
@@ -113,7 +113,7 @@ describe('parseDiff', () => {
       '\n',
     );
 
-    expect(parseDiff(text)).toEqual([{ path: 'src/new.ts', origPath: 'src/old.ts', status: 'renamed', binary: false, hunks: [] }]);
+    expect(parseDiff(text)).toMatchObject([{ path: 'src/new.ts', origPath: 'src/old.ts', status: 'renamed', binary: false, hunks: [] }]);
   });
 
   test('marks binary files and emits no hunks', () => {
@@ -121,7 +121,7 @@ describe('parseDiff', () => {
       '\n',
     );
 
-    expect(parseDiff(text)).toEqual([{ path: 'img.png', status: 'modified', binary: true, hunks: [] }]);
+    expect(parseDiff(text)).toMatchObject([{ path: 'img.png', status: 'modified', binary: true, hunks: [] }]);
   });
 
   test('ignores "no newline at end of file" markers', () => {
@@ -139,7 +139,7 @@ describe('parseDiff', () => {
 
     const files = parseDiff(text);
 
-    expect(files[0].hunks[0].lines).toEqual([
+    expect(files[0].hunks[0].lines).toMatchObject([
       { type: 'del', oldNo: 1, text: 'old' },
       { type: 'add', newNo: 1, text: 'new' },
     ]);
@@ -165,7 +165,7 @@ describe('parseDiff', () => {
 
     const files = parseDiff(text);
 
-    expect(files.map((f) => f.path)).toEqual(['a.ts', 'b.ts']);
+    expect(files.map((f) => f.path)).toMatchObject(['a.ts', 'b.ts']);
     expect(files[0].hunks[0].lines[1]).toEqual({ type: 'add', newNo: 1, text: 'A' });
     expect(files[1].hunks[0].lines[1]).toEqual({ type: 'add', newNo: 1, text: 'B' });
   });
