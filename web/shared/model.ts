@@ -307,6 +307,12 @@ export interface Branch {
   lastCommit: string;
 }
 
+export interface PatchPreview {
+  /** How many commits it holds; none for a plain diff. */
+  commits: number;
+  files: { path: string; added: number; deleted: number }[];
+}
+
 export type RefKind = 'branch' | 'tag';
 
 export interface NewBranch {

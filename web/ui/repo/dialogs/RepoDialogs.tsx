@@ -1,5 +1,6 @@
 import { useRepo } from '../RepoProvider';
 import { CheckoutDialog } from './CheckoutDialog';
+import { ApplyPatchDialog } from './ApplyPatchDialog';
 import { CreateBranchDialog } from './CreateBranchDialog';
 import { CreateTagDialog } from './CreateTagDialog';
 import { DeleteBranchDialog } from './DeleteBranchDialog';
@@ -46,6 +47,8 @@ export const RepoDialogs = () => {
       return <StashNameDialog stash={dialog.stash} purpose={dialog.purpose} onClose={close} />;
     case 'checkout':
       return <CheckoutDialog onClose={close} />;
+    case 'apply-patch':
+      return <ApplyPatchDialog file={dialog.file} onClose={close} />;
     case 'rename-branch':
       return <RenameBranchDialog branch={dialog.branch} onClose={close} />;
     case 'upstream':

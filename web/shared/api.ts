@@ -24,6 +24,7 @@ import type {
   NewTag,
   OnePasswordStatus,
   OperationOutcome,
+  PatchPreview,
   PickOptions,
   Project,
   RebaseOptions,
@@ -80,6 +81,17 @@ export interface BalzarApi {
   discard(projectId: string, paths: string[]): Promise<void>;
   /** Acts on single changes of a file: staged ones for `unstage`, unstaged ones otherwise. */
   applyLines(projectId: string, selection: LineSelection, action: LineAction): Promise<void>;
+  /** Asks where, and resolves to the file written, or null if the user cancels. */
+  saveCommitsPatch(projectId: string, hashes: string[]): Promise<string | null>;
+  commitsPatch(projectId: string, hashes: string[]): Promise<string>;
+  /** Every uncommitted change, or only the staged or unstaged ones of `change`. */
+  saveChangesPatch(projectId: string, change?: { path: string; staged: boolean }): Promise<string | null>;
+  changesPatch(projectId: string, path: string, staged: boolean): Promise<string>;
+  choosePatch(): Promise<string | null>;
+  previewPatch(projectId: string, file: string): Promise<PatchPreview>;
+  /** Resolves to the files in conflict. */
+  applyPatchAsChanges(projectId: string, file: string): Promise<string[]>;
+  applyPatchAsCommits(projectId: string, file: string): Promise<OperationOutcome>;
   commit(projectId: string, message: string, amend: boolean, allowEmpty?: boolean): Promise<void>;
   previewSwitch(projectId: string): Promise<SwitchPreview>;
   /** Rejects with a `GitError` when `bring` would overwrite local changes; nothing has moved by then. */

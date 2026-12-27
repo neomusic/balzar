@@ -11,6 +11,7 @@ import type {
   Settings,
   Stash,
 } from '../../shared/model';
+import type { ToastAction } from '../context';
 import type { RepoController } from '../repo/RepoProvider';
 
 /** What was right-clicked (or dropped). Discriminated so each action declares exactly what it accepts. */
@@ -49,7 +50,7 @@ export interface ActionContext {
   repo: RepoController;
   facts: RepoFacts;
   settings: Settings;
-  notify: (kind: 'info' | 'success' | 'error', text: string) => void;
+  notify: (kind: 'info' | 'success' | 'error', text: string, action?: ToastAction) => void;
 }
 
 /** `true` = enabled; a string = disabled, and why (shown as a tooltip). */

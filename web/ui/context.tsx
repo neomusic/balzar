@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import type { BalzarApi } from '../shared/api';
 import type { Snapshot } from '../shared/model';
 
-interface ToastAction {
+export interface ToastAction {
   label: string;
   run: () => void;
 }

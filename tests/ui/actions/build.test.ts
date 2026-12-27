@@ -164,6 +164,9 @@ describe('commits menu', () => {
       { kind: 'separator' },
       { id: 'commit.compareWorkingCopy' },
       { kind: 'separator' },
+      { id: 'commit.savePatch' },
+      { id: 'commit.copyPatch' },
+      { kind: 'separator' },
       { kind: 'submenu', label: 'Copy' },
     ]);
   });
@@ -185,7 +188,14 @@ describe('commits menu', () => {
 
   test('offers only what works on several commits once more than one is selected', () => {
     const spec = run(commitActions, { kind: 'commits', commits: [commit(), commit({ hash: 'b' })] }, makeContext());
-    expect(idsOf(spec)).toEqual(['commit.cherryPick', 'commit.apply', 'commit.revert', 'commit.comparePair']);
+    expect(idsOf(spec)).toEqual([
+      'commit.cherryPick',
+      'commit.apply',
+      'commit.revert',
+      'commit.comparePair',
+      'commit.savePatch',
+      'commit.copyPatch',
+    ]);
   });
 });
 
@@ -255,6 +265,8 @@ describe('working copy file menu', () => {
       'file.discard',
       'file.stash',
       'file.compare',
+      'file.savePatch',
+      'file.copyPatch',
       'file.open',
       'file.reveal',
       'file.copyPath',
@@ -272,6 +284,8 @@ describe('working copy file menu', () => {
       'file.unstage',
       'file.stash',
       'file.compare',
+      'file.savePatch',
+      'file.copyPatch',
       'file.open',
       'file.reveal',
       'file.copyPath',

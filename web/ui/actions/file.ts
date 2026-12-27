@@ -1,6 +1,7 @@
 import { copyText } from '../components';
 import { confirmAction } from '../confirm';
 import { conflictActions } from './conflict';
+import { savePatch } from './patch';
 import type { Action, ActionContext } from './types';
 
 const basename = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
@@ -82,6 +83,29 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     label: () => 'Compare with branch',
     visible: (target) => target.change.worktree !== 'untracked' && !target.change.conflict,
     run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: '', to: null, path: target.change.path }),
+  },
+  {
+    id: 'file.savePatch',
+    target: 'wc-file',
+    group: 'patch',
+    opensDialog: true,
+    label: () => 'Save as patch',
+    visible: (target) => !target.change.conflict,
+    run: ({ change, staged }, ctx) => savePatch(ctx, () => ctx.api.saveChangesPatch(ctx.facts.project.id, { path: change.path, staged })),
+  },
+  {
+    id: 'file.copyPatch',
+    target: 'wc-file',
+    group: 'patch',
+    label: () => 'Copy as patch',
+    visible: (target) => !target.change.conflict,
+    run: async ({ change, staged }, ctx) => {
+      const copied = await ctx.repo.act(async () => {
+        await copyText(await ctx.api.changesPatch(ctx.facts.project.id, change.path, staged));
+        return true;
+      });
+      if (copied) ctx.notify('success', 'Copied patch');
+    },
   },
   {
     id: 'file.ignore',

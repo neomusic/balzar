@@ -3,6 +3,7 @@ import { confirmAction } from '../confirm';
 import { branchActions } from './branch';
 import { onBranch } from './build';
 import { commitActions } from './commit';
+import { savePatch } from './patch';
 import type { Action, RepoFacts, TargetOf } from './types';
 
 const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict);
@@ -108,6 +109,27 @@ export const repoActions: readonly Action<'repo'>[] = [
     opensDialog: true,
     label: () => 'Compare',
     run: (_target, ctx) => ctx.repo.setView({ kind: 'compare', from: ctx.facts.currentBranch ?? 'HEAD', to: '' }),
+  },
+  {
+    id: 'repo.savePatch',
+    target: 'repo',
+    group: 'patch',
+    opensDialog: true,
+    label: () => 'Save Changes as Patch',
+    available: (_target, facts) => facts.dirty || 'There are no changes to save',
+    run: (_target, ctx) => savePatch(ctx, () => ctx.api.saveChangesPatch(ctx.facts.project.id)),
+  },
+  {
+    id: 'repo.applyPatch',
+    target: 'repo',
+    group: 'patch',
+    startsOperation: true,
+    opensDialog: true,
+    label: () => 'Apply Patch',
+    run: async (_target, ctx) => {
+      const file = await ctx.api.choosePatch();
+      if (file) ctx.repo.setDialog({ kind: 'apply-patch', file });
+    },
   },
   {
     id: 'repo.viewReflog',

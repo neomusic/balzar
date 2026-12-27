@@ -1,7 +1,8 @@
 import type { Commit } from '../../shared/model';
 import { copyText } from '../components';
 import { onBranch } from './build';
-import type { Action, RepoFacts, TargetOf } from './types';
+import { savePatch } from './patch';
+import type { Action, Availability, RepoFacts, TargetOf } from './types';
 
 const copyAction = (id: string, label: string, value: (commit: Commit) => string): Action<'commits'> => ({
   id,
@@ -20,6 +21,9 @@ const branchAtTip = (target: TargetOf<'commits'>, facts: RepoFacts): string | un
   const { refs } = target.commits[0]!;
   return facts.overview.branches.find((b) => !b.remote && !b.current && refs.includes(b.name))?.name;
 };
+
+const withoutMerges = ({ commits }: TargetOf<'commits'>): Availability =>
+  commits.every((c) => c.parents.length < 2) || 'A merge commit cannot be saved as a patch';
 
 export const commitActions: readonly Action<'commits'>[] = [
   {
@@ -141,6 +145,36 @@ export const commitActions: readonly Action<'commits'>[] = [
     visible: (target) => target.commits.length === 2,
     // History lists the newer one first.
     run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: target.commits[1]!.shortHash, to: target.commits[0]!.shortHash }),
+  },
+  {
+    id: 'commit.savePatch',
+    target: 'commits',
+    group: 'patch',
+    opensDialog: true,
+    label: () => 'Save as patch',
+    available: withoutMerges,
+    run: ({ commits }, ctx) =>
+      savePatch(ctx, () =>
+        ctx.api.saveCommitsPatch(
+          ctx.facts.project.id,
+          commits.map((c) => c.hash),
+        ),
+      ),
+  },
+  {
+    id: 'commit.copyPatch',
+    target: 'commits',
+    group: 'patch',
+    label: () => 'Copy as patch',
+    available: withoutMerges,
+    run: async ({ commits }, ctx) => {
+      const copied = await ctx.repo.act(async () => {
+        const hashes = commits.map((c) => c.hash);
+        await copyText(await ctx.api.commitsPatch(ctx.facts.project.id, hashes));
+        return true;
+      });
+      if (copied) ctx.notify('success', 'Copied patch');
+    },
   },
   {
     id: 'commit.copy',

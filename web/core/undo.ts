@@ -58,16 +58,19 @@ const takeSnapshot = async (ctx: GitContext): Promise<Snapshot> => {
   return { branch: branch.trim() || null, head, stashes: new Map(stashes), branches: new Map(branches) };
 };
 
-/**
- * The files' contents as a tree. It goes through an index of its own, reused every time, because the
- * user's must not notice. Unlike `git add`, `update-index` takes ignored files and missing ones.
- */
-const treeOf = async (ctx: GitContext, gitDir: string, paths: readonly string[]): Promise<string> => {
+/** Runs `use` on an empty index of its own, always the same one, for work the user's index must not notice. */
+export const withScratchIndex = async <T>(ctx: GitContext, gitDir: string, use: (scratch: GitContext) => Promise<T>): Promise<T> => {
   const scratch: GitContext = { ...ctx, env: { ...ctx.env, GIT_INDEX_FILE: `${gitDir}/balzar-undo.index` } };
   await git(scratch, ['read-tree', '--empty']);
-  if (paths.length) await git(scratch, ['update-index', '--add', '--remove', '--', ...paths]);
-  return (await git(scratch, ['write-tree'])).trim();
+  return use(scratch);
 };
+
+/** The files' contents as a tree. Unlike `git add`, `update-index` takes ignored files and missing ones. */
+const treeOf = (ctx: GitContext, gitDir: string, paths: readonly string[]): Promise<string> =>
+  withScratchIndex(ctx, gitDir, async (scratch) => {
+    if (paths.length) await git(scratch, ['update-index', '--add', '--remove', '--', ...paths]);
+    return (await git(scratch, ['write-tree'])).trim();
+  });
 
 export const snapshotFiles = async (
   ctx: GitContext,

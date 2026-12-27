@@ -41,7 +41,8 @@ export type RepoDialog =
   | { kind: 'rename-branch'; branch: Branch }
   | { kind: 'upstream'; branch: Branch }
   | { kind: 'delete-branch'; branch: Branch }
-  | { kind: 'create-tag'; target: string };
+  | { kind: 'create-tag'; target: string }
+  | { kind: 'apply-patch'; file: string };
 
 export interface RepoController {
   project: Project;

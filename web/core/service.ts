@@ -1,4 +1,4 @@
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type { BalzarApi } from '../shared/api';
 import type { Account, GitVersion, Identity, OperationInProgress, OperationOutcome, Project } from '../shared/model';
@@ -10,6 +10,17 @@ import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolut
 import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { fetchArgs, pullArgs } from './commands';
+import {
+  applyAsChanges,
+  applyAsCommitsArgs,
+  commitsAsText,
+  fileChangesAsText,
+  patchFileName,
+  previewPatch,
+  saveAllChanges,
+  saveCommits,
+  saveFileChanges,
+} from './patch';
 import {
   absoluteGitDir,
   branchesContaining,
@@ -60,6 +71,8 @@ import { applyStash, branchFromStash, dropStash, renameStash, showStash, stashSa
 import { Store } from './store';
 import { previewSwitch, switchTo } from './switch';
 import { createUndoJournal } from './undo';
+
+const PATCH_FILES = [{ name: 'Patch', extensions: ['patch', 'diff', 'mbox', 'eml'] }];
 
 const countCommits = (hashes: readonly string[]): string => (hashes.length === 1 ? hashes[0]!.slice(0, 7) : `${hashes.length} commits`);
 
@@ -126,6 +139,9 @@ export const createService = (store: Store): BalzarApi => {
     const picked = await open({ title, directory: true, multiple: false });
     return typeof picked === 'string' ? picked : null;
   };
+
+  const pickPatchFile = (subject: string): Promise<string | null> =>
+    save({ title: 'Save patch', defaultPath: joinPath(platform().home, patchFileName(subject)), filters: PATCH_FILES });
 
   const gitDirs = new Map<string, string>();
   const gitDirFor = async (projectId: string): Promise<string> => {
@@ -363,6 +379,40 @@ export const createService = (store: Store): BalzarApi => {
       const files = await discardLines(ctx, await gitDirFor(projectId), selection);
       await journal.recordFiles(projectId, ctx, `Discard part of ${selection.path}`, files);
     },
+
+    saveCommitsPatch: async (projectId, hashes) => {
+      const ctx = repoCtx(projectId);
+      const subject = hashes.length === 1 ? await git(ctx, ['log', '-1', '--format=%s', hashes[0]!]) : `${hashes.length} commits`;
+      const file = await pickPatchFile(subject);
+      if (file) await saveCommits(ctx, hashes, file);
+      return file;
+    },
+
+    commitsPatch: (projectId, hashes) => commitsAsText(repoCtx(projectId), hashes),
+
+    saveChangesPatch: async (projectId, change) => {
+      const file = await pickPatchFile(change ? baseName(change.path) : `${store.project(projectId).name} changes`);
+      if (!file) return null;
+      const ctx = repoCtx(projectId);
+      const gitDir = await gitDirFor(projectId);
+      if (change) await saveFileChanges(ctx, gitDir, change.path, change.staged, file);
+      else await saveAllChanges(ctx, gitDir, file);
+      return file;
+    },
+
+    changesPatch: async (projectId, path, staged) => fileChangesAsText(repoCtx(projectId), await gitDirFor(projectId), path, staged),
+
+    choosePatch: () => open({ title: 'Apply patch', filters: PATCH_FILES, multiple: false, directory: false }),
+
+    previewPatch: (projectId, file) => previewPatch(repoCtx(projectId), file),
+
+    applyPatchAsChanges: async (projectId, file) => {
+      await assertIdle(await gitDirFor(projectId));
+      return applyAsChanges(repoCtx(projectId), file);
+    },
+
+    applyPatchAsCommits: (projectId, file) =>
+      recorded(projectId, 'Apply patch', 'keep', () => startOperation(projectId, applyAsCommitsArgs(file))),
 
     commit: async (projectId, message, amend, allowEmpty = false) => {
       if (!message.trim() && !amend) throw new Error('Write a commit message');
