@@ -23,9 +23,15 @@ export const OperationBanner = () => {
 
   const conflicts = overview!.status.changes.filter((c) => c.conflict).length;
   const label = LABELS[operation.kind];
+  // Git stops here when the commit's changes are already in place, and `--continue` would only fail.
+  const nothingLeft =
+    (operation.kind === 'cherry-pick' || operation.kind === 'revert') &&
+    conflicts === 0 &&
+    !overview!.status.changes.some((c) => c.index !== 'unmodified' && c.worktree !== 'untracked');
   const detail = [
     operation.kind === 'rebase' && operation.branch && operation.onto ? `${operation.branch} onto ${operation.onto.slice(0, 7)}` : null,
     operation.step ? `step ${operation.step.current} of ${operation.step.total}` : null,
+    nothingLeft ? 'nothing left to commit, so skip this step' : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -67,7 +73,7 @@ export const OperationBanner = () => {
       <Button
         small
         variant="primary"
-        disabled={busy || conflicts > 0}
+        disabled={busy || conflicts > 0 || nothingLeft}
         title={conflicts > 0 ? `Resolve ${conflicts} conflict${conflicts === 1 ? '' : 's'} first` : undefined}
         onClick={() => operate(label, () => api.continueOperation(project.id))}
       >

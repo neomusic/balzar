@@ -220,6 +220,19 @@ export interface RebasePreview {
   stackedBranches: string[];
 }
 
+/** Shared by cherry-pick and revert. */
+export interface PickOptions {
+  /** Cherry-pick only: append "(cherry picked from commit …)" to the message. */
+  recordOrigin: boolean;
+  /** Stage the changes and leave committing to the user. */
+  noCommit: boolean;
+  /** For merge commits: the 1-based parent the changes are taken against. */
+  mainline?: number;
+}
+
+/** `needs-checkout`: picking onto a branch that is not checked out hit conflicts, and nothing was changed. */
+export type CherryPickResult = OperationOutcome | { kind: 'needs-checkout'; conflicts: string[] };
+
 export interface GitVersion {
   major: number;
   minor: number;

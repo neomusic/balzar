@@ -10,7 +10,7 @@ const isAvailable = (intent: DropIntent, facts: RepoFacts): boolean => {
 
 /**
  * What dropping `payload` on `target` would do, right now. Cells with no backing registry action yet
- * (commits anywhere, branch/tag onto a remote, stash onto anything but working copy, files onto the
+ * (branch/tag onto a remote, stash onto anything but working copy, files onto the
  * stash area) return no intent.
  */
 export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: RepoFacts): DropIntent[] => {
@@ -32,6 +32,22 @@ export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: 
       { actionId: 'branch-pair.merge', target: pair, label: `Merge ${payload.name} into ${target.name}` },
       { actionId: 'branch-pair.rebase', target: pair, label: `Rebase ${target.name} onto ${payload.name}` },
     );
+  }
+
+  if (payload.kind === 'commits') {
+    const { commits } = payload;
+    const branch = target.kind === 'local-branch' ? target.name : target.kind === 'head-row' ? facts.currentBranch : null;
+    const alreadyHead = target.kind === 'head-row' && commits.every((c) => c.hash === facts.overview.status.head);
+    if (branch && !alreadyHead) {
+      candidates.push({
+        actionId: 'commits-onto.cherryPick',
+        target: { kind: 'commits-onto', commits, branch },
+        label: `Cherry-pick onto ${branch}`,
+      });
+    }
+    if (target.kind === 'working-copy') {
+      candidates.push({ actionId: 'commit.apply', target: { kind: 'commits', commits }, label: 'Apply without committing' });
+    }
   }
 
   if (payload.kind === 'tag' && target.kind === 'working-copy') {

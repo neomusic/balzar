@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountDraft,
+  CherryPickResult,
   Commit,
   CommitSearchCriteria,
   CommitSearchResult,
@@ -14,6 +15,7 @@ import type {
   MergePreview,
   OnePasswordStatus,
   OperationOutcome,
+  PickOptions,
   Project,
   RebaseOptions,
   RebasePreview,
@@ -73,6 +75,11 @@ export interface BalzarApi {
   previewRebase(projectId: string, onto: string, branch: string): Promise<RebasePreview>;
   /** Rebases the current branch. */
   rebase(projectId: string, onto: string, options: RebaseOptions): Promise<OperationOutcome>;
+  /** Onto HEAD, whatever order the hashes come in. */
+  cherryPick(projectId: string, hashes: string[], options: PickOptions): Promise<OperationOutcome>;
+  /** Onto a branch that is not checked out, without touching the working copy. */
+  cherryPickOnto(projectId: string, branch: string, hashes: string[], options: PickOptions): Promise<CherryPickResult>;
+  revert(projectId: string, hashes: string[], options: PickOptions): Promise<OperationOutcome>;
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;

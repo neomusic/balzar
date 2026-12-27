@@ -71,7 +71,7 @@ export const conflictSides = (
     case 'squash':
       return { ours: current, theirs: names.incoming || 'incoming' };
     case undefined:
-      return { ours: current, theirs: 'stash' };
+      return { ours: current, theirs: 'incoming changes' };
   }
 };
 

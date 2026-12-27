@@ -29,6 +29,7 @@ import { native } from './native';
 import { onePasswordStatus } from './onepassword';
 import { fastForwardBranch, mergeArgs, previewMerge } from './merge';
 import { assertIdle, continueOperation, runStateful } from './operations';
+import { applicationOrder, applyWithoutCommitting, cherryPickArgs, cherryPickOnto, missingFrom, revertArgs } from './pick';
 import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { previewRebase, rebaseArgs } from './rebase';
@@ -124,6 +125,11 @@ export const createService = (store: Store): BalzarApi => {
     await assertIdle(gitDir);
     const ctx = await commitCtx(projectId);
     return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
+  };
+
+  const applyToWorkingCopy = async (projectId: string, args: readonly string[]): Promise<OperationOutcome> => {
+    await assertIdle(await gitDirFor(projectId));
+    return applyWithoutCommitting(repoCtx(projectId), args);
   };
 
   const supportsUpdateRefs = async () => atLeast(await gitVersion(), 2, 38);
@@ -330,6 +336,23 @@ export const createService = (store: Store): BalzarApi => {
     previewRebase: async (projectId, onto, branch) => previewRebase(repoCtx(projectId), onto, branch, await supportsUpdateRefs()),
 
     rebase: async (projectId, onto, options) => startOperation(projectId, rebaseArgs(onto, options, await supportsUpdateRefs())),
+
+    cherryPick: async (projectId, hashes, options) => {
+      const ctx = repoCtx(projectId);
+      if (options.noCommit) return applyToWorkingCopy(projectId, cherryPickArgs(await applicationOrder(ctx, hashes), options));
+      const current = (await git(ctx, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFailure: true })).trim();
+      return startOperation(projectId, cherryPickArgs(await missingFrom(ctx, current || 'HEAD', hashes), options));
+    },
+
+    cherryPickOnto: async (projectId, branch, hashes, options) => {
+      await assertIdle(await gitDirFor(projectId));
+      return cherryPickOnto(await commitCtx(projectId), branch, hashes, options);
+    },
+
+    revert: async (projectId, hashes, options) => {
+      const args = revertArgs((await applicationOrder(repoCtx(projectId), hashes)).reverse(), options);
+      return options.noCommit ? applyToWorkingCopy(projectId, args) : startOperation(projectId, args);
+    },
 
     createBranch: async (projectId, name, checkout) => {
       await git(repoCtx(projectId), checkout ? ['checkout', '-b', name] : ['branch', name]);

@@ -2,6 +2,7 @@ import { useRepo } from '../RepoProvider';
 import { CheckoutDialog } from './CheckoutDialog';
 import { CreateBranchDialog } from './CreateBranchDialog';
 import { MergeDialog } from './MergeDialog';
+import { PickDialog } from './PickDialog';
 import { RebaseDialog } from './RebaseDialog';
 import { SwitchDialog } from './SwitchDialog';
 
@@ -16,6 +17,17 @@ export const RepoDialogs = () => {
       return <MergeDialog source={dialog.source} into={dialog.into} onClose={close} />;
     case 'rebase':
       return <RebaseDialog onto={dialog.onto} branch={dialog.branch} onClose={close} />;
+    case 'pick':
+      return (
+        <PickDialog
+          action={dialog.action}
+          commits={dialog.commits}
+          branch={dialog.branch}
+          noCommit={dialog.noCommit}
+          conflicts={dialog.conflicts}
+          onClose={close}
+        />
+      );
     case 'checkout':
       return <CheckoutDialog onClose={close} />;
     case 'create-branch':

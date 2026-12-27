@@ -32,9 +32,9 @@ describe('conflictSides', () => {
     expect(conflictSides({ kind: 'rebase' }, null, names)).toEqual({ ours: 'main', theirs: 'your abc1234' });
   });
 
-  test('cherry-pick, revert and stash', () => {
+  test('cherry-pick, revert, and conflicts with no operation behind them', () => {
     expect(conflictSides({ kind: 'cherry-pick' }, 'main', names).theirs).toBe('abc1234');
     expect(conflictSides({ kind: 'revert' }, 'main', names).theirs).toBe('revert of abc1234');
-    expect(conflictSides(null, 'main', { incoming: '', onto: '' }).theirs).toBe('stash');
+    expect(conflictSides(null, 'main', { incoming: '', onto: '' }).theirs).toBe('incoming changes');
   });
 });

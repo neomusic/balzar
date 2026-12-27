@@ -21,6 +21,8 @@ export type Target =
   | { kind: 'stash'; stash: Stash }
   /** One branch dropped onto another. */
   | { kind: 'branch-pair'; source: string; into: string }
+  /** Commits dropped onto a branch. */
+  | { kind: 'commits-onto'; commits: Commit[]; branch: string }
   | { kind: 'repo' };
 
 export type TargetOf<K extends Target['kind']> = Extract<Target, { kind: K }>;

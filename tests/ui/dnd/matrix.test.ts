@@ -102,9 +102,18 @@ test('no intent runs while an operation is in progress', () => {
   expect(intentsFor({ kind: 'stash', stash }, workingCopy, duringRebase)).toEqual([]);
 });
 
-test('commits have no drop intent yet (cherry-pick waits on doc 08)', () => {
-  expect(intentsFor({ kind: 'commits', commits: [commit()] }, workingCopy, facts())).toEqual([]);
-  expect(intentsFor({ kind: 'commits', commits: [commit()] }, { kind: 'local-branch', name: 'main', current: false }, facts())).toEqual([]);
+test('commits are cherry-picked onto a branch or HEAD, and applied to the working copy', () => {
+  const commits = [commit()];
+  const payload: DragPayload = { kind: 'commits', commits };
+  const onto = (branch: string) => [
+    { actionId: 'commits-onto.cherryPick', target: { kind: 'commits-onto', commits, branch }, label: `Cherry-pick onto ${branch}` },
+  ];
+  expect(intentsFor(payload, { kind: 'local-branch', name: 'release', current: false }, facts())).toEqual(onto('release') as never);
+  expect(intentsFor(payload, { kind: 'head-row' }, facts())).toEqual(onto('main') as never);
+  expect(intentsFor(payload, workingCopy, facts())).toMatchObject([{ actionId: 'commit.apply' }]);
+
+  const status = { ...facts().overview.status, head: commits[0]!.hash };
+  expect(intentsFor(payload, { kind: 'head-row' }, facts({ status }))).toEqual([]);
 });
 
 test('a branch dropped on another local branch can merge into it or be its new base, and does nothing on itself', () => {

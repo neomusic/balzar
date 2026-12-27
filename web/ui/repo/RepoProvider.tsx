@@ -3,6 +3,7 @@ import { GitError } from '../../core/errors';
 import { native } from '../../core/native';
 import { windowTitle } from '../../core/windowTitle';
 import type {
+  Commit,
   ConflictContext,
   DirtyStrategy,
   Identity,
@@ -22,6 +23,7 @@ export type RepoDialog =
   | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean; then?: RepoDialog }
   | { kind: 'merge'; source: string; into: string }
   | { kind: 'rebase'; onto: string; branch: string }
+  | { kind: 'pick'; action: 'cherry-pick' | 'revert'; commits: Commit[]; branch?: string; noCommit?: boolean; conflicts?: string[] }
   | { kind: 'checkout' }
   | { kind: 'create-branch'; checkout: boolean };
 

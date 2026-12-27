@@ -1,6 +1,7 @@
 import { branchActions } from './branch';
 import { branchPairActions } from './branchPair';
 import { commitActions } from './commit';
+import { commitsOntoActions } from './commitsOnto';
 import { fileActions } from './file';
 import { repoActions } from './repo';
 import { stashActions } from './stash';
@@ -11,6 +12,7 @@ export const registry = {
   commits: commitActions,
   branch: branchActions,
   'branch-pair': branchPairActions,
+  'commits-onto': commitsOntoActions,
   tag: tagActions,
   'wc-file': fileActions,
   repo: repoActions,

@@ -120,6 +120,10 @@ describe('commits menu', () => {
       { id: 'commit.merge', label: 'Merge into main…' },
       { id: 'commit.rebase', label: 'Rebase main onto this…' },
       { kind: 'separator' },
+      { id: 'commit.cherryPick' },
+      { id: 'commit.apply' },
+      { id: 'commit.revert' },
+      { kind: 'separator' },
       { kind: 'submenu', label: 'Copy' },
     ]);
   });
@@ -139,9 +143,9 @@ describe('commits menu', () => {
     expect(run(commitActions, { kind: 'commits', commits: [at] }, ctx)[0]).toMatchObject({ id: 'commit.checkout', enabled: false });
   });
 
-  test('hides the Copy submenu once more than one commit is selected', () => {
+  test('offers only what works on several commits once more than one is selected', () => {
     const spec = run(commitActions, { kind: 'commits', commits: [commit(), commit({ hash: 'b' })] }, makeContext());
-    expect(spec).toEqual([]);
+    expect(idsOf(spec)).toEqual(['commit.cherryPick', 'commit.apply', 'commit.revert']);
   });
 });
 
