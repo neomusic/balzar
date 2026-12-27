@@ -2,6 +2,8 @@ import type { GraphRow } from './layout';
 
 const LANE_W = 18;
 const NODE_R = 5;
+const MIN_LANES = 2;
+const MAX_PANE_SHARE = 0.4;
 const RAIL_COLOR = 'var(--color-line-strong)';
 
 export const laneX = (col: number): number => 11 + col * LANE_W;
@@ -18,6 +20,21 @@ export const isFolded = (col: number, laneCount: number, maxVisibleLanes: number
 /** How many original lanes are represented by the shared rail, 0 when nothing is folded. */
 export const hiddenLaneCount = (laneCount: number, maxVisibleLanes: number): number =>
   laneCount > maxVisibleLanes ? laneCount - maxVisibleLanes + 1 : 0;
+
+/** The configured cap, lowered when that many lanes would crowd the commit text out of a pane this wide. */
+export const lanesThatFit = (paneWidth: number, maxVisibleLanes: number): number =>
+  Math.max(MIN_LANES, Math.min(maxVisibleLanes, Math.floor((paneWidth * MAX_PANE_SHARE - graphGutterWidth(0)) / LANE_W)));
+
+/**
+ * Lanes to clear before this row's text can start. Sizing every row by the
+ * busiest one would leave a wide blank gutter wherever history is linear. The
+ * floor keeps text aligned in histories that never go past two lanes.
+ */
+export const rowLaneCount = (row: GraphRow, laneCount: number, maxVisibleLanes: number): number => {
+  const cols = [row, ...row.passThrough, ...row.convergeFrom, ...row.divergeTo].map((edge) => edge.col);
+  const used = foldedCol(Math.max(...cols), laneCount, maxVisibleLanes) + 1;
+  return Math.max(used, Math.min(MIN_LANES, laneCount));
+};
 
 /**
  * One continuous svg for the whole commit list, not one per row — a per-row
@@ -47,7 +64,7 @@ export const CommitGraph = ({
   const height = rows.length * rowHeight;
 
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block shrink-0">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute top-0 left-0">
       {rows.map((row, i) => {
         const top = i * rowHeight;
         const mid = top + rowHeight / 2;

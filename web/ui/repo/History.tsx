@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Commit, CommitSearchCriteria, CommitSearchResult, Project } from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
@@ -10,15 +10,18 @@ import { useDropTarget } from '../dnd/useDropTarget';
 import { CommitDiff } from './Diff';
 import { CommitInspector } from './CommitInspector';
 import { CommitSearchPanel } from './CommitSearchPanel';
-import { CommitGraph, hiddenLaneCount } from './graph/CommitGraph';
+import { CommitGraph, graphGutterWidth, hiddenLaneCount, lanesThatFit, rowLaneCount } from './graph/CommitGraph';
 import { layoutGraph } from './graph/layout';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
 import { useRepo } from './RepoProvider';
 
-function RefBadge({ name }: { name: string }) {
-  const label = name.replace(/^HEAD -> /, '').replace(/^tag: /, '');
-  return <Badge tone={name.startsWith('tag: ') ? 'warning' : name.startsWith('HEAD') ? 'head' : 'accent'}>{label}</Badge>;
-}
+const refLabel = (name: string) => name.replace(/^HEAD -> /, '').replace(/^tag: /, '');
+
+const RefBadge = ({ name }: { name: string }) => (
+  <Badge tone={name.startsWith('tag: ') ? 'warning' : name.startsWith('HEAD') ? 'head' : 'accent'} title={refLabel(name)}>
+    <span className="max-w-[min(220px,22cqw)] truncate">{refLabel(name)}</span>
+  </Badge>
+);
 
 const isHead = (commit: Commit) => commit.refs.some((r) => r.startsWith('HEAD'));
 
@@ -26,18 +29,21 @@ const CommitRow = ({
   commit,
   selected,
   height,
+  indent = 0,
   onSelect,
   onContextMenu,
 }: {
   commit: Commit;
   selected: boolean;
   height: number;
+  indent?: number;
   onSelect: () => void;
   onContextMenu: (event: React.MouseEvent | React.KeyboardEvent) => void;
 }) => {
   const draggable = useDraggable({ kind: 'commits', commits: [commit] });
   const drop = useDropTarget({ kind: 'head-row' });
   const isHeadRow = isHead(commit);
+  const [firstRef, ...otherRefs] = commit.refs;
 
   return (
     <div
@@ -47,27 +53,28 @@ const CommitRow = ({
       onKeyDown={onContextMenu}
       onPointerDown={draggable.onPointerDown}
       data-drop-id={isHeadRow ? drop['data-drop-id'] : undefined}
-      style={{ height }}
+      style={{ height, marginLeft: indent }}
       className={cx(
-        'flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',
+        '@container flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5',
         !selected && 'hover:bg-panel',
         isHeadRow && drop.active && 'ring-2 ring-accent',
         isHeadRow && drop.compatible && 'ring-1 ring-accent/40',
       )}
     >
-      <Avatar name={commit.authorName} />
+      <div className="@max-[200px]:hidden">
+        <Avatar name={commit.authorName} />
+      </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          {commit.refs.map((r) => (
-            <RefBadge key={r} name={r} />
-          ))}
+        <div className="flex items-center gap-1.5 overflow-hidden">
+          {firstRef && <RefBadge name={firstRef} />}
+          {otherRefs.length > 0 && <Badge title={otherRefs.map(refLabel).join('\n')}>+{otherRefs.length}</Badge>}
           <span className="truncate">{commit.subject}</span>
         </div>
         <div className="truncate text-faint">
           {commit.authorName} · {relativeTime(commit.date)}
         </div>
       </div>
-      <span className="shrink-0 font-mono text-xs text-faint">{commit.shortHash}</span>
+      <span className="shrink-0 font-mono text-xs text-faint @max-[280px]:hidden">{commit.shortHash}</span>
     </div>
   );
 };
@@ -94,6 +101,7 @@ export function History({ project, refName, version }: { project: Project; refNa
   const [selected, setSelected] = useState<Commit | null>(null);
   const [diff, setDiff] = useState('');
   const [criteria, setCriteria] = useState<CommitSearchCriteria>({});
+  const [listWidth, setListWidth] = useState<number | null>(null);
   const [search, setSearch] = useState<CommitSearchResult | null>(null);
 
   const setCriterion = <K extends keyof CommitSearchCriteria>(key: K, value: CommitSearchCriteria[K]) =>
@@ -149,12 +157,20 @@ export function History({ project, refName, version }: { project: Project; refNa
     };
   }, [api, notify, project.id, criteria, isSearching, dateRangeInvalid]);
 
+  const measureList = useCallback((element: HTMLDivElement) => {
+    setListWidth(element.clientWidth);
+    const observer = new ResizeObserver(() => setListWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const list = isSearching ? (search?.commits ?? []) : (commits ?? []);
   const layout = useMemo(
     () => layoutGraph(isSearching ? [] : list.map((c) => ({ id: c.hash, parentIds: c.parents })), GRAPH_PALETTE),
     [list, isSearching],
   );
-  const maxVisibleLanes = snapshot.settings.graph.maxVisibleLanes;
+  const configuredLanes = snapshot.settings.graph.maxVisibleLanes;
+  const maxVisibleLanes = listWidth === null ? configuredLanes : lanesThatFit(listWidth, configuredLanes);
   const hiddenLanes = isSearching ? 0 : hiddenLaneCount(layout.laneCount, maxVisibleLanes);
   const commitsByHash = useMemo(() => new Map(list.map((c) => [c.hash, c] as const)), [list]);
   const selectedIndex = selected ? list.findIndex((c) => c.hash === selected.hash) : -1;
@@ -180,7 +196,7 @@ export function History({ project, refName, version }: { project: Project; refNa
           {!isSearching && hiddenLanes > 0 && (
             <Badge
               tone="neutral"
-              title={`${hiddenLanes} branch lines beyond the configured limit share one line in the graph. Adjust it in Settings.`}
+              title={`${hiddenLanes} branch lines share one line in the graph. Widen the window or raise the limit in Settings to separate them.`}
             >
               +{hiddenLanes} more lines
             </Badge>
@@ -225,28 +241,25 @@ export function History({ project, refName, version }: { project: Project; refNa
           </PaneScroll>
         ) : (
           <PaneScroll>
-            <div className="relative">
+            <div ref={measureList} className="relative">
               {selectedIndex >= 0 && (
                 <div
                   className="pointer-events-none absolute inset-x-0 bg-accent-soft"
                   style={{ top: selectedIndex * ROW_H, height: ROW_H }}
                 />
               )}
-              <div className="flex">
-                <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} maxVisibleLanes={maxVisibleLanes} />
-                <div className="min-w-0 flex-1">
-                  {list.map((c) => (
-                    <CommitRow
-                      key={c.hash}
-                      commit={c}
-                      selected={selected?.hash === c.hash}
-                      height={ROW_H}
-                      onSelect={() => setSelected(c)}
-                      onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
-                    />
-                  ))}
-                </div>
-              </div>
+              <CommitGraph rows={layout.rows} rowHeight={ROW_H} laneCount={layout.laneCount} maxVisibleLanes={maxVisibleLanes} />
+              {list.map((c, i) => (
+                <CommitRow
+                  key={c.hash}
+                  commit={c}
+                  selected={selected?.hash === c.hash}
+                  height={ROW_H}
+                  indent={graphGutterWidth(rowLaneCount(layout.rows[i]!, layout.laneCount, maxVisibleLanes))}
+                  onSelect={() => setSelected(c)}
+                  onContextMenu={openMenu({ kind: 'commits', commits: [c] })}
+                />
+              ))}
             </div>
           </PaneScroll>
         )}

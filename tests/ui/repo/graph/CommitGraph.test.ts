@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { foldedCol, graphGutterWidth, hiddenLaneCount, isFolded, laneX } from '../../../../web/ui/repo/graph/CommitGraph';
+import {
+  foldedCol,
+  graphGutterWidth,
+  hiddenLaneCount,
+  isFolded,
+  lanesThatFit,
+  laneX,
+  rowLaneCount,
+} from '../../../../web/ui/repo/graph/CommitGraph';
+import type { GraphRow } from '../../../../web/ui/repo/graph/layout';
 
 describe('lane folding', () => {
   test('is a no-op at or below the cap', () => {
@@ -38,5 +47,50 @@ describe('lane folding', () => {
     expect(laneX(0)).toBe(11);
     expect(laneX(9)).toBe(173);
     expect(graphGutterWidth(1)).toBe(40);
+  });
+});
+
+describe('rowLaneCount', () => {
+  const edges = (...cols: number[]) => cols.map((col) => ({ col, color: 'red' }));
+  const row = (overrides: Partial<GraphRow>): GraphRow => ({
+    col: 0,
+    color: 'red',
+    convergeFrom: [],
+    divergeTo: [],
+    passThrough: [],
+    isMerge: false,
+    isRoot: false,
+    ...overrides,
+  });
+
+  test('ignores lanes that only exist elsewhere in the history', () => {
+    expect(rowLaneCount(row({}), 6, 12)).toBe(2);
+  });
+
+  test('clears every lane the row draws, curves included', () => {
+    expect(rowLaneCount(row({ col: 3 }), 6, 12)).toBe(4);
+    expect(rowLaneCount(row({ passThrough: edges(1, 4) }), 6, 12)).toBe(5);
+    expect(rowLaneCount(row({ divergeTo: edges(5) }), 6, 12)).toBe(6);
+    expect(rowLaneCount(row({ convergeFrom: edges(2) }), 6, 12)).toBe(3);
+  });
+
+  test('stops at the shared rail when lanes are folded', () => {
+    expect(rowLaneCount(row({ passThrough: edges(17) }), 18, 5)).toBe(5);
+  });
+
+  test('a single-lane history reserves a single lane', () => {
+    expect(rowLaneCount(row({}), 1, 12)).toBe(1);
+  });
+});
+
+describe('lanesThatFit', () => {
+  test('lowers the configured cap in narrow panes and never exceeds it in wide ones', () => {
+    expect(lanesThatFit(300, 12)).toBe(5);
+    expect(lanesThatFit(450, 12)).toBe(8);
+    expect(lanesThatFit(800, 12)).toBe(12);
+  });
+
+  test('keeps at least one real lane next to the rail', () => {
+    expect(lanesThatFit(50, 12)).toBe(2);
   });
 });
