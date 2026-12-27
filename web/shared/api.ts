@@ -22,6 +22,7 @@ import type {
   LineAction,
   LineSelection,
   MergeOptions,
+  MergeFile,
   MergePreview,
   NewBranch,
   NewTag,
@@ -173,6 +174,9 @@ export interface BalzarApi {
   continueOperation(projectId: string, message?: string): Promise<OperationOutcome>;
   conflictContext(projectId: string): Promise<ConflictContext>;
   resolveConflict(projectId: string, path: string, kind: ConflictKind, side: ConflictSide): Promise<void>;
+  readMergeFile(projectId: string, path: string): Promise<MergeFile>;
+  /** Writes the merged text and marks the file resolved; fails if `blob` is no longer what is on disk. */
+  saveMergeFile(projectId: string, path: string, blob: string, text: string): Promise<void>;
   /** Stages the paths. Without `force`, files that still hold conflict markers are returned and nothing is staged. */
   markResolved(projectId: string, paths: string[], force?: boolean): Promise<string[]>;
   /** Resolves once the external tool is closed, however long that takes. */

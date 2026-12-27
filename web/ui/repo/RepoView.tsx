@@ -12,6 +12,7 @@ import { RepoDialogs } from './dialogs/RepoDialogs';
 import { History } from './History';
 import { FileHistory } from './FileHistory';
 import { EditHistory } from './EditHistory';
+import { MergeEditor } from './MergeEditor';
 import { OperationBanner } from './OperationBanner';
 import { ProjectSettings } from './ProjectSettings';
 import { Reflog } from './Reflog';
@@ -34,6 +35,7 @@ const Main = () => {
   if (view.kind === 'edit-history') return <EditHistory key={view.from} from={view.from} />;
   if (view.kind === 'file-history') return <FileHistory key={JSON.stringify(view)} path={view.path} from={view.ref} />;
   if (view.kind === 'blame') return <BlameView key={JSON.stringify(view)} path={view.path} rev={view.rev} />;
+  if (view.kind === 'merge-file') return <MergeEditor key={view.path} path={view.path} />;
   if (view.kind === 'stash') return <StashView sha={view.sha} />;
   if (view.kind === 'compare') return <CompareView key={JSON.stringify(view)} from={view.from} to={view.to} path={view.path} />;
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;

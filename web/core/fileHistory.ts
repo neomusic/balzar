@@ -1,7 +1,7 @@
 import type { Blame, BlameCommit, BlameLine, FileCommit, FileHistoryPage, HistoryQuery } from '../shared/model';
 import { git, LOG_FORMAT, parseLog, type GitContext } from './git';
 import { verifyCommit } from './revisions';
-import { snapshotFiles, withScratchIndex, type FilesSnapshot } from './undo';
+import { checkoutBlob, snapshotFiles, type FilesSnapshot } from './undo';
 
 /** Goes before each commit, since the file names come after the format and its own separator. */
 const START = '\x1d';
@@ -38,12 +38,7 @@ export const restoreFile = async (ctx: GitContext, gitDir: string, hash: string,
   const entry = await git(ctx, ['--literal-pathspecs', 'ls-tree', '-z', hash, '--', from]);
   const [, mode, blob] = /^(\d+) blob ([0-9a-f]+)\t/.exec(entry) ?? [];
   if (!mode) throw new Error(`${from} is not in ${hash.slice(0, 7)}`);
-  return snapshotFiles(ctx, gitDir, [to], () =>
-    withScratchIndex(ctx, gitDir, async (scratch) => {
-      await git(scratch, ['update-index', '--add', '--cacheinfo', `${mode},${blob},${to}`]);
-      await git(scratch, ['checkout-index', '--force', '--', to]);
-    }),
-  );
+  return snapshotFiles(ctx, gitDir, [to], () => checkoutBlob(ctx, gitDir, mode, blob!, to));
 };
 
 const HEADER = /^([0-9a-f]{40,64}) \d+ \d+/;

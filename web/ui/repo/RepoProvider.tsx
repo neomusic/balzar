@@ -26,6 +26,7 @@ export type View =
   | { kind: 'reflog'; ref: string }
   | { kind: 'stash'; sha: string }
   | { kind: 'edit-history'; from: string }
+  | { kind: 'merge-file'; path: string }
   | { kind: 'file-history'; path: string; ref?: string }
   | { kind: 'blame'; path: string; rev?: string }
   | { kind: 'compare'; from: string; to: string | null; path?: string }

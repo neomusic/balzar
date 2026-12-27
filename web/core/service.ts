@@ -13,6 +13,7 @@ import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
+import { readMergeFile, saveMergeFile } from './mergeFile';
 import {
   applyAsChanges,
   applyAsCommitsArgs,
@@ -674,6 +675,10 @@ export const createService = (store: Store): BalzarApi => {
       const ctx = repoCtx(projectId);
       for (const args of resolutionArgs(kind, side, path)) await git(ctx, args);
     },
+
+    readMergeFile: (projectId, path) => readMergeFile(repoCtx(projectId), path),
+
+    saveMergeFile: async (projectId, path, blob, text) => saveMergeFile(repoCtx(projectId), await gitDirFor(projectId), path, blob, text),
 
     markResolved: (projectId, paths, force = false) => markResolved(repoCtx(projectId), paths, force),
 

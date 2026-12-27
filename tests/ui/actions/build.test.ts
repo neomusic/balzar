@@ -328,9 +328,10 @@ describe('working copy file menu', () => {
     ctx.facts.conflict = { ours: 'main', theirs: 'feature', mergeTool: null };
     const change = fileChange({ index: 'conflicted', worktree: 'conflicted', conflict: 'both-modified' });
     const spec = run(fileActions, { kind: 'wc-file', change, staged: false }, ctx);
-    expect(spec.slice(0, 4)).toMatchObject([
+    expect(spec.slice(0, 5)).toMatchObject([
       { id: 'conflict.ours', label: 'Use main' },
       { id: 'conflict.theirs', label: 'Use feature' },
+      { id: 'conflict.edit' },
       { id: 'conflict.mergeTool', enabled: false },
       { id: 'conflict.markResolved' },
     ]);

@@ -65,6 +65,13 @@ export const withScratchIndex = async <T>(ctx: GitContext, gitDir: string, use: 
   return use(scratch);
 };
 
+/** Writes a stored blob to disk, line endings and filters applied, without the user's index noticing. */
+export const checkoutBlob = (ctx: GitContext, gitDir: string, mode: string, blob: string, path: string): Promise<void> =>
+  withScratchIndex(ctx, gitDir, async (scratch) => {
+    await git(scratch, ['update-index', '--add', '--cacheinfo', `${mode},${blob},${path}`]);
+    await git(scratch, ['checkout-index', '--force', '--', path]);
+  });
+
 /** The files' contents as a tree. Unlike `git add`, `update-index` takes ignored files and missing ones. */
 const treeOf = (ctx: GitContext, gitDir: string, paths: readonly string[]): Promise<string> =>
   withScratchIndex(ctx, gitDir, async (scratch) => {

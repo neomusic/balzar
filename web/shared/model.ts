@@ -111,6 +111,15 @@ export type ConflictKind =
 
 export type ConflictSide = 'ours' | 'theirs';
 
+/** A file in conflict, conflict markers and all. */
+export interface MergeFile {
+  text: string;
+  /** Names the contents that were read, to tell on saving whether they are still there. */
+  blob: string;
+  /** How many characters long a conflict marker is. */
+  markerSize: number;
+}
+
 /** How the open conflicts read on screen, plus the merge tool that can take them on (null when none can). */
 export interface ConflictContext extends Record<ConflictSide, string> {
   mergeTool: string | null;

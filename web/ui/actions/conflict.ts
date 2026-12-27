@@ -1,6 +1,6 @@
 import type { ConflictKind, ConflictSide, FileChange } from '../../shared/model';
 import { confirmAction } from '../confirm';
-import type { Action, ActionContext, RepoFacts } from './types';
+import type { Action, ActionContext, RepoFacts, TargetOf } from './types';
 
 const sideName = (facts: RepoFacts, side: ConflictSide): string => facts.conflict?.[side] ?? (side === 'ours' ? 'current' : 'incoming');
 
@@ -43,15 +43,25 @@ const markResolved = async ({ path }: FileChange, ctx: ActionContext) => {
   }
 };
 
+const hasBothSides = ({ change }: TargetOf<'wc-file'>): boolean => change.conflict === 'both-modified' || change.conflict === 'both-added';
+
 export const conflictActions: readonly Action<'wc-file'>[] = [
   takeSide('ours'),
   takeSide('theirs'),
+  {
+    id: 'conflict.edit',
+    target: 'wc-file',
+    group: 'conflict',
+    label: () => 'Resolve one by one',
+    visible: hasBothSides,
+    run: (target, ctx) => ctx.repo.setView({ kind: 'merge-file', path: target.change.path }),
+  },
   {
     id: 'conflict.mergeTool',
     target: 'wc-file',
     group: 'conflict',
     label: () => 'Open merge tool',
-    visible: ({ change }) => change.conflict === 'both-modified' || change.conflict === 'both-added',
+    visible: hasBothSides,
     available: (_target, facts) => Boolean(facts.conflict?.mergeTool) || 'Choose a merge tool in Settings first',
     run: (target, ctx) => ctx.repo.openMergeTool(target.change.path),
   },
