@@ -3,8 +3,10 @@ import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type { BalzarApi } from '../shared/api';
 import type { Account, GitVersion, Identity, OperationInProgress, OperationOutcome, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
+import { describeTarget } from '../shared/switchTarget';
 import { atLeast, parseGitVersion } from './capabilities';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
+import { discardChanges } from './discard';
 import { fetchArgs, pullArgs, pushArgs, stashApplyArgs, stashSaveArgs } from './commands';
 import {
   absoluteGitDir,
@@ -33,11 +35,15 @@ import { applicationOrder, applyWithoutCommitting, cherryPickArgs, cherryPickOnt
 import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { previewRebase, rebaseArgs } from './rebase';
+import { readReflog } from './reflog';
 import { parseOperation } from './repoState';
 import { previewReset } from './reset';
 import { verifyCommit } from './revisions';
 import { Store } from './store';
 import { previewSwitch, switchTo } from './switch';
+import { createUndoJournal } from './undo';
+
+const countCommits = (hashes: readonly string[]): string => (hashes.length === 1 ? hashes[0]!.slice(0, 7) : `${hashes.length} commits`);
 
 const samePath = (a: string, b: string): boolean => a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase();
 
@@ -110,6 +116,10 @@ export const createService = (store: Store): BalzarApi => {
     gitDirs.set(projectId, dir);
     return dir;
   };
+
+  const journal = createUndoJournal();
+  const recorded = <T>(projectId: string, label: string, head: Parameters<typeof journal.record>[3], action: () => Promise<T>) =>
+    journal.record(projectId, repoCtx(projectId), label, head, action);
 
   const gitVersions = new Map<string, GitVersion | null>();
 
@@ -275,7 +285,8 @@ export const createService = (store: Store): BalzarApi => {
       await store.upsertProject({ ...project, lastOpenedAt: new Date().toISOString() });
       if (store.settings.lastOpenedProjectId !== projectId) await store.updateSettings({ lastOpenedProjectId: projectId });
       try {
-        return await readOverview(repoCtx(projectId), await gitDirFor(projectId));
+        const overview = await readOverview(repoCtx(projectId), await gitDirFor(projectId));
+        return { ...overview, undoable: overview.operation ? null : journal.latest(projectId, overview.status) };
       } catch (e) {
         gitDirs.delete(projectId);
         throw e;
@@ -314,67 +325,91 @@ export const createService = (store: Store): BalzarApi => {
 
     discard: async (projectId, paths) => {
       const ctx = repoCtx(projectId);
-      await git(ctx, ['checkout', '--', ...paths], { allowFailure: true });
-      await git(ctx, ['clean', '-f', '-q', '--', ...paths], { allowFailure: true });
+      const files = await discardChanges(ctx, await gitDirFor(projectId), paths);
+      await journal.recordFiles(projectId, ctx, `Discard ${paths.length === 1 ? paths[0] : `${paths.length} files`}`, files);
     },
 
     commit: async (projectId, message, amend, allowEmpty = false) => {
       if (!message.trim() && !amend) throw new Error('Write a commit message');
       const ctx = await commitCtx(projectId);
       const args = ['commit', ...(amend ? ['--amend'] : []), ...(allowEmpty ? ['--allow-empty'] : [])];
-      await git(ctx, [...args, ...(message.trim() ? ['-F', '-'] : ['--no-edit'])], { input: message });
+      await recorded(projectId, amend ? 'Amend commit' : 'Commit', 'soft', () =>
+        git(ctx, [...args, ...(message.trim() ? ['-F', '-'] : ['--no-edit'])], { input: message }),
+      );
     },
 
     previewSwitch: (projectId) => previewSwitch(repoCtx(projectId)),
 
-    switchTo: async (projectId, target, strategy) => switchTo(repoCtx(projectId), await gitDirFor(projectId), target, strategy),
+    switchTo: async (projectId, target, strategy) => {
+      const gitDir = await gitDirFor(projectId);
+      await recorded(projectId, `Checkout ${describeTarget(target)}`, 'switch', () =>
+        switchTo(repoCtx(projectId), gitDir, target, strategy),
+      );
+    },
 
     previewMerge: (projectId, source, into) => previewMerge(repoCtx(projectId), source, into),
 
-    merge: (projectId, source, options) => startOperation(projectId, mergeArgs(source, options)),
+    merge: (projectId, source, options) =>
+      recorded(projectId, `Merge ${source}`, 'keep', () => startOperation(projectId, mergeArgs(source, options))),
 
-    fastForwardBranch: (projectId, branch, source) => fastForwardBranch(repoCtx(projectId), branch, source),
+    fastForwardBranch: (projectId, branch, source) =>
+      recorded(projectId, `Fast-forward ${branch}`, 'keep', () => fastForwardBranch(repoCtx(projectId), branch, source)),
 
     previewRebase: async (projectId, onto, branch) => previewRebase(repoCtx(projectId), onto, branch, await supportsUpdateRefs()),
 
-    rebase: async (projectId, onto, options) => startOperation(projectId, rebaseArgs(onto, options, await supportsUpdateRefs())),
+    rebase: async (projectId, onto, options) => {
+      const args = rebaseArgs(onto, options, await supportsUpdateRefs());
+      return recorded(projectId, `Rebase onto ${onto}`, 'keep', () => startOperation(projectId, args));
+    },
 
     cherryPick: async (projectId, hashes, options) => {
       const ctx = repoCtx(projectId);
       if (options.noCommit) return applyToWorkingCopy(projectId, cherryPickArgs(await applicationOrder(ctx, hashes), options));
       const current = (await git(ctx, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFailure: true })).trim();
-      return startOperation(projectId, cherryPickArgs(await missingFrom(ctx, current || 'HEAD', hashes), options));
+      const args = cherryPickArgs(await missingFrom(ctx, current || 'HEAD', hashes), options);
+      return recorded(projectId, `Cherry-pick ${countCommits(hashes)}`, 'keep', () => startOperation(projectId, args));
     },
 
     cherryPickOnto: async (projectId, branch, hashes, options) => {
       await assertIdle(await gitDirFor(projectId));
-      return cherryPickOnto(await commitCtx(projectId), branch, hashes, options);
+      const ctx = await commitCtx(projectId);
+      return recorded(projectId, `Cherry-pick ${countCommits(hashes)} onto ${branch}`, 'keep', () =>
+        cherryPickOnto(ctx, branch, hashes, options),
+      );
     },
 
     revert: async (projectId, hashes, options) => {
       const args = revertArgs((await applicationOrder(repoCtx(projectId), hashes)).reverse(), options);
-      return options.noCommit ? applyToWorkingCopy(projectId, args) : startOperation(projectId, args);
+      if (options.noCommit) return applyToWorkingCopy(projectId, args);
+      return recorded(projectId, `Revert ${countCommits(hashes)}`, 'keep', () => startOperation(projectId, args));
     },
+
+    reflog: (projectId, ref) => readReflog(repoCtx(projectId), ref),
+
+    undo: async (projectId) => journal.undo(projectId, repoCtx(projectId), await gitDirFor(projectId)),
 
     previewReset: (projectId, branch, target) => previewReset(repoCtx(projectId), branch, target),
 
     reset: async (projectId, target, mode) => {
       const ctx = repoCtx(projectId);
       await assertIdle(await gitDirFor(projectId));
-      await git(ctx, ['reset', `--${mode}`, await verifyCommit(ctx, target)]);
+      const sha = await verifyCommit(ctx, target);
+      await recorded(projectId, `Reset to ${sha.slice(0, 7)}`, mode, () => git(ctx, ['reset', `--${mode}`, sha]));
     },
 
     moveBranch: async (projectId, branch, target) => {
       const ctx = repoCtx(projectId);
-      await git(ctx, ['branch', '--force', branch, await verifyCommit(ctx, target)]);
+      const sha = await verifyCommit(ctx, target);
+      await recorded(projectId, `Reset ${branch}`, 'keep', () => git(ctx, ['branch', '--force', branch, sha]));
     },
 
     createBranch: async (projectId, name, checkout) => {
-      await git(repoCtx(projectId), checkout ? ['checkout', '-b', name] : ['branch', name]);
+      const args = checkout ? ['checkout', '-b', name] : ['branch', name];
+      await recorded(projectId, `Create branch ${name}`, 'switch', () => git(repoCtx(projectId), args));
     },
 
     deleteBranch: async (projectId, name) => {
-      await git(repoCtx(projectId), ['branch', '-d', name]);
+      await recorded(projectId, `Delete branch ${name}`, 'keep', () => git(repoCtx(projectId), ['branch', '-d', name]));
     },
 
     fetch: async (projectId) => gitNetwork(await networkCtx(projectId), fetchArgs(store.settings.git)),
@@ -382,7 +417,8 @@ export const createService = (store: Store): BalzarApi => {
     pull: async (projectId) => {
       const ctx = await networkCtx(projectId);
       const args = pullArgs(store.settings.git);
-      return runStateful(ctx, await gitDirFor(projectId), args, () => gitNetworkRaw(ctx, args));
+      const gitDir = await gitDirFor(projectId);
+      return recorded(projectId, 'Pull', 'keep', () => runStateful(ctx, gitDir, args, () => gitNetworkRaw(ctx, args)));
     },
 
     push: async (projectId) => {
@@ -395,7 +431,8 @@ export const createService = (store: Store): BalzarApi => {
     },
 
     stashSave: async (projectId, message) => {
-      await git(repoCtx(projectId), stashSaveArgs(store.settings.git, message));
+      const args = stashSaveArgs(store.settings.git, message);
+      await recorded(projectId, 'Stash changes', 'keep', () => git(repoCtx(projectId), args));
     },
 
     stashApply: async (projectId, index) => {

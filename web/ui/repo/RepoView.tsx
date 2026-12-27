@@ -10,6 +10,7 @@ import { RepoDialogs } from './dialogs/RepoDialogs';
 import { History } from './History';
 import { OperationBanner } from './OperationBanner';
 import { ProjectSettings } from './ProjectSettings';
+import { Reflog } from './Reflog';
 import { RepoProvider, useRepo } from './RepoProvider';
 import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
@@ -21,9 +22,10 @@ const Main = () => {
   const { project, overview, repoIdentity, identity, view, version, reload } = useRepo();
   if (!overview) return <Empty icon="repo" title="Reading repository…" />;
   if (view.kind === 'changes') {
-    return <WorkingCopy project={project} status={overview.status} identity={identity} repoIdentity={repoIdentity} onChanged={reload} />;
+    return <WorkingCopy project={project} status={overview.status} identity={identity} repoIdentity={repoIdentity} />;
   }
   if (view.kind === 'history') return <History project={project} refName={view.ref} version={version} />;
+  if (view.kind === 'reflog') return <Reflog refName={view.ref} />;
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;
 };
 

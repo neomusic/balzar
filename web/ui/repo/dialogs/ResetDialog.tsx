@@ -38,7 +38,7 @@ export const ResetDialog = ({ branch, target: initial, onClose }: { branch: stri
     if (!elsewhere && mode === 'hard' && changed.length > 0) {
       const named = changed.slice(0, MAX_FILES_NAMED).map((c) => c.path);
       const rest = changed.length > named.length ? [`and ${changed.length - named.length} more`] : [];
-      const message = `Uncommitted changes in these files will be lost for good:\n\n${[...named, ...rest].join('\n')}`;
+      const message = `Uncommitted changes in these files will be thrown away. Undo brings them back only until you close Balzar.\n\n${[...named, ...rest].join('\n')}`;
       if (!(await confirmAction(message, 'Discard uncommitted changes', 'Discard and reset'))) return;
     }
     onClose();

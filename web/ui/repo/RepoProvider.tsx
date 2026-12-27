@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GitError } from '../../core/errors';
 import { native } from '../../core/native';
 import { windowTitle } from '../../core/windowTitle';
@@ -17,7 +17,7 @@ import type {
 import { describeTarget } from '../../shared/switchTarget';
 import { useApp } from '../context';
 
-export type View = { kind: 'changes' } | { kind: 'history'; ref?: string } | { kind: 'settings' };
+export type View = { kind: 'changes' } | { kind: 'history'; ref?: string } | { kind: 'reflog'; ref: string } | { kind: 'settings' };
 
 export type RepoDialog =
   | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean; then?: RepoDialog }
@@ -49,7 +49,9 @@ export interface RepoController {
   setSelectedCommits: (commits: readonly Commit[]) => void;
   reload: () => Promise<void>;
   close: () => void;
-  act: <T>(action: () => Promise<T>, success?: string) => Promise<T | undefined>;
+  /** Runs an action, reloads, and says how it went; the message offers Undo when there is something to undo. */
+  act: <T>(action: () => Promise<T>, success?: string | ((result: T) => string | null)) => Promise<T | undefined>;
+  undo: () => Promise<void>;
   network: (label: string, action: () => Promise<string>) => Promise<void>;
   /** Like act, for stateful operations: on a stop, switches to the Working copy and explains what to do next. */
   operate: (label: string, action: () => Promise<OperationOutcome>) => Promise<OperationOutcome | undefined>;
@@ -81,7 +83,10 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const [version, setVersion] = useState(0);
   const [selectedCommits, setSelectedCommits] = useState<readonly Commit[]>([]);
 
-  const reload = useCallback(async () => {
+  const latestUndoable = useRef(0);
+  const undoRef = useRef<() => Promise<void>>(async () => {});
+
+  const load = useCallback(async (): Promise<RepoOverview | null> => {
     try {
       const [next, resolved] = await Promise.all([api.overview(project.id), api.repoIdentity(project.id)]);
       const [preview, sides] = await Promise.all([
@@ -94,10 +99,17 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       setRepoIdentity(resolved);
       setError(null);
       setVersion((v) => v + 1);
+      latestUndoable.current = Math.max(latestUndoable.current, next.undoable?.id ?? 0);
+      return next;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return null;
     }
   }, [api, project.id]);
+
+  const reload = useCallback(async () => {
+    await load();
+  }, [load]);
 
   useEffect(() => {
     void reload();
@@ -113,13 +125,26 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   useEffect(() => () => void native.setWindowTitle(windowTitle(null, null)), []);
 
   const act = useCallback(
-    async <T,>(action: () => Promise<T>, success?: string) => {
-      const result = await attempt(action, success);
-      await reload();
-      return result;
+    async <T,>(action: () => Promise<T>, success?: string | ((result: T) => string | null)) => {
+      const known = latestUndoable.current;
+      const outcome = await attempt(async () => ({ result: await action() }));
+      const undoable = (await load())?.undoable;
+      const isNew = undoable ? undoable.id > known : false;
+      if (!outcome) return undefined;
+      const text = typeof success === 'function' ? success(outcome.result) : success;
+      if (text) notify('success', text, isNew ? { label: 'Undo', run: () => void undoRef.current() } : undefined);
+      return outcome.result;
     },
-    [attempt, reload],
+    [attempt, load, notify],
   );
+
+  const undo = useCallback(async () => {
+    await act(
+      () => api.undo(project.id),
+      (label) => `Undone: ${label}`,
+    );
+  }, [act, api, project.id]);
+  undoRef.current = undo;
 
   const network = useCallback(
     async (label: string, action: () => Promise<string>) => {
@@ -131,8 +156,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
 
   const operate = useCallback(
     async (label: string, action: () => Promise<OperationOutcome>) => {
-      const outcome = await act(action);
-      if (outcome?.kind === 'completed') notify('success', `${label} complete`);
+      const outcome = await act(action, (result) => (result.kind === 'completed' ? `${label} complete` : null));
       if (outcome?.kind === 'stopped') {
         setView({ kind: 'changes' });
         notify(
@@ -166,22 +190,24 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const runSwitch = useCallback(
     async (target: SwitchTarget, strategy: DirtyStrategy, then?: RepoDialog) => {
       const name = describeTarget(target);
-      const result = await act(async () => {
-        try {
-          await api.switchTo(project.id, target, strategy);
-          return 'switched' as const;
-        } catch (e) {
-          if (strategy === 'bring' && wouldOverwrite(e)) return api.previewSwitch(project.id);
-          throw e;
-        }
-      });
+      const result = await act(
+        async () => {
+          try {
+            await api.switchTo(project.id, target, strategy);
+            return 'switched' as const;
+          } catch (e) {
+            if (strategy === 'bring' && wouldOverwrite(e)) return api.previewSwitch(project.id);
+            throw e;
+          }
+        },
+        (outcome) =>
+          outcome === 'switched' ? `Switched to ${name}.${strategy === 'stash' ? ' Your changes are in the latest stash.' : ''}` : null,
+      );
       if (!result) return;
       if (result !== 'switched') return setDialog({ kind: 'switch', target, preview: result, blocked: true, then });
-      if (strategy === 'stash') notify('success', `Switched to ${name}. Your changes are in the latest stash.`);
-      else notify('success', `Switched to ${name}`);
       if (then) setDialog(then);
     },
-    [act, api, notify, project.id],
+    [act, api, project.id],
   );
 
   const requestSwitch = useCallback(
@@ -215,6 +241,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       reload,
       close: onClose,
       act,
+      undo,
       network,
       operate,
       dialog,
@@ -238,6 +265,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       reload,
       onClose,
       act,
+      undo,
       network,
       operate,
       dialog,

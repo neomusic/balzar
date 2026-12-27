@@ -28,7 +28,7 @@ export const PickDialog = ({
   conflicts?: string[];
   onClose: () => void;
 }) => {
-  const { api, busy, notify } = useApp();
+  const { api, busy } = useApp();
   const { project, overview, act, operate, requestSwitch, setDialog, setView } = useRepo();
   const current = overview?.status.branch ?? '';
   const [target, setTarget] = useState(branch ?? current);
@@ -54,9 +54,11 @@ export const PickDialog = ({
     const hashes = commits.map((c) => c.hash);
     const options = { recordOrigin, noCommit: noCommit && !elsewhere, ...(merges.length ? { mainline } : {}) };
     if (elsewhere) {
-      const outcome = await act(() => api.cherryPickOnto(project.id, target, hashes, options));
+      const outcome = await act(
+        () => api.cherryPickOnto(project.id, target, hashes, options),
+        (result) => (result.kind === 'completed' ? `Cherry-picked onto ${target}` : null),
+      );
       if (outcome?.kind === 'needs-checkout') setDialog({ kind: 'pick', action, commits, branch: target, conflicts: outcome.conflicts });
-      if (outcome?.kind === 'completed') notify('success', `Cherry-picked onto ${target}`);
       return;
     }
     await operate(LABELS[action], () => (picking ? api.cherryPick(project.id, hashes, options) : api.revert(project.id, hashes, options)));

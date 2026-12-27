@@ -113,6 +113,8 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'predefined', item: 'Undo' },
       { kind: 'predefined', item: 'Redo' },
       { kind: 'separator' },
+      { kind: 'action', id: 'repo.undo' },
+      { kind: 'separator' },
       { kind: 'predefined', item: 'Cut' },
       { kind: 'predefined', item: 'Copy' },
       { kind: 'predefined', item: 'Paste' },
@@ -147,6 +149,8 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.fetch' },
       { kind: 'action', id: 'repo.pull' },
       { kind: 'action', id: 'repo.push' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.viewReflog' },
     ],
   },
   {

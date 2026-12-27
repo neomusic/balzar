@@ -20,6 +20,7 @@ import type {
   Project,
   RebaseOptions,
   RebasePreview,
+  ReflogEntry,
   RemoteDraft,
   RemoteRepository,
   RepoIdentity,
@@ -88,6 +89,9 @@ export interface BalzarApi {
   reset(projectId: string, target: string, mode: ResetMode): Promise<void>;
   /** Points a branch that is not checked out at another commit. */
   moveBranch(projectId: string, branch: string, target: string): Promise<void>;
+  reflog(projectId: string, ref: string): Promise<ReflogEntry[]>;
+  /** Undoes the latest action made in Balzar and returns what it was. */
+  undo(projectId: string): Promise<string>;
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;

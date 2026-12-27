@@ -18,6 +18,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
     tags: [],
     stashes: [],
     operation: null,
+    undoable: null,
   },
   currentBranch: null,
   operation: null,
@@ -70,6 +71,22 @@ export const repoActions: readonly Action<'repo'>[] = [
     accelerator: 'CmdOrCtrl+3',
     label: () => 'Project Configuration',
     run: (_target, ctx) => ctx.repo.setView({ kind: 'settings' }),
+  },
+  {
+    id: 'repo.viewReflog',
+    target: 'repo',
+    group: 'view',
+    label: () => 'Reflog',
+    run: (_target, ctx) => ctx.repo.setView({ kind: 'reflog', ref: 'HEAD' }),
+  },
+  {
+    id: 'repo.undo',
+    target: 'repo',
+    group: 'undo',
+    accelerator: 'CmdOrCtrl+Alt+Z',
+    label: (_target, facts) => (facts.overview.undoable ? `Undo “${facts.overview.undoable.label}”` : 'Undo Git Action'),
+    available: (_target, facts) => facts.overview.undoable !== null || 'Nothing to undo',
+    run: (_target, ctx) => ctx.repo.undo(),
   },
   {
     id: 'repo.refresh',
@@ -203,7 +220,11 @@ export const repoActions: readonly Action<'repo'>[] = [
       const paths = unstagedOf(ctx.facts.overview.status.changes).map((c) => c.path);
       if (
         !ctx.settings.git.discardWithoutAsking &&
-        !(await confirmAction(`Discard all local changes? This cannot be undone.`, 'Discard all changes', 'Discard'))
+        !(await confirmAction(
+          'Discard all local changes? Undo brings them back only until you close Balzar.',
+          'Discard all changes',
+          'Discard',
+        ))
       ) {
         return;
       }

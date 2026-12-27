@@ -133,17 +133,15 @@ export function WorkingCopy({
   status,
   identity,
   repoIdentity,
-  onChanged,
 }: {
   project: Project;
   status: RepoStatus;
   identity?: Identity;
   repoIdentity?: RepoIdentity | null;
-  onChanged(): void;
 }) {
-  const { api, snapshot, attempt, busy } = useApp();
+  const { api, snapshot, busy } = useApp();
   const openMenu = useContextMenu();
-  const { overview, operate } = useRepo();
+  const { overview, act, operate } = useRepo();
   const operation = overview?.operation;
   const conclude = operation ? CONCLUDE[operation.kind] : undefined;
   const keepsMessage = operation?.kind === 'rebase';
@@ -190,26 +188,25 @@ export function WorkingCopy({
     };
   }, [api, project.id, selection, status]);
 
-  const run = async (action: () => Promise<unknown>, success?: string) => {
-    await attempt(action, success);
-    onChanged();
-  };
-
   const discard = async (path: string) => {
     if (
       !git.discardWithoutAsking &&
-      !(await confirmAction(`Discard all local changes to ${path}? This cannot be undone.`, 'Discard changes', 'Discard'))
+      !(await confirmAction(
+        `Discard all local changes to ${path}? Undo brings them back only until you close Balzar.`,
+        'Discard changes',
+        'Discard',
+      ))
     ) {
       return;
     }
-    await run(() => api.discard(project.id, [path]), 'Changes discarded');
+    await act(() => api.discard(project.id, [path]), 'Changes discarded');
   };
 
   useHotkeys(
     {
       ' ': () => {
         if (!selection || selectedConflict) return;
-        void run(() => (selection.staged ? api.unstage(project.id, [selection.path]) : api.stage(project.id, [selection.path])));
+        void act(() => (selection.staged ? api.unstage(project.id, [selection.path]) : api.stage(project.id, [selection.path])));
       },
       Backspace: () => {
         if (selection && !selection.staged && !selectedConflict) void discard(selection.path);
@@ -239,7 +236,7 @@ export function WorkingCopy({
     ) {
       return;
     }
-    const done = await attempt(
+    const done = await act(
       async () => {
         await api.commit(project.id, message, amend, empty);
         return true;
@@ -251,7 +248,6 @@ export function WorkingCopy({
       setAmend(false);
       setSelection(null);
     }
-    onChanged();
   };
 
   if (status.changes.length === 0) {
@@ -279,7 +275,7 @@ export function WorkingCopy({
             small
             disabled={!unstaged.length}
             onClick={() =>
-              run(() =>
+              act(() =>
                 api.stage(
                   project.id,
                   unstaged.map((c) => c.path),
@@ -313,7 +309,7 @@ export function WorkingCopy({
               kind={c.worktree}
               staged={false}
               selected={selection?.path === c.path && !selection.staged}
-              action={{ icon: 'plus', title: 'Stage', run: () => run(() => api.stage(project.id, [c.path])) }}
+              action={{ icon: 'plus', title: 'Stage', run: () => act(() => api.stage(project.id, [c.path])) }}
               onSelect={() => setSelection({ path: c.path, staged: false })}
               onContextMenu={openMenu({ kind: 'wc-file', change: c, staged: false })}
             />
@@ -326,7 +322,7 @@ export function WorkingCopy({
             small
             disabled={!stagedCount}
             onClick={() =>
-              run(() =>
+              act(() =>
                 api.unstage(
                   project.id,
                   staged.map((c) => c.path),
@@ -348,7 +344,7 @@ export function WorkingCopy({
               kind={c.index}
               staged={true}
               selected={selection?.path === c.path && selection.staged}
-              action={{ icon: 'back', title: 'Unstage', run: () => run(() => api.unstage(project.id, [c.path])) }}
+              action={{ icon: 'back', title: 'Unstage', run: () => act(() => api.unstage(project.id, [c.path])) }}
               onSelect={() => setSelection({ path: c.path, staged: true })}
               onContextMenu={openMenu({ kind: 'wc-file', change: c, staged: true })}
             />

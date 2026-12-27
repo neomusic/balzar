@@ -34,6 +34,7 @@ const facts = (overrides: Partial<RepoOverview> = {}, operation: RepoOverview['o
     tags: [],
     stashes: [stash],
     operation,
+    undoable: null,
     ...overrides,
   },
   currentBranch: 'main',

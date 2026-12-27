@@ -53,7 +53,11 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     run: async (target, ctx) => {
       if (
         !ctx.settings.git.discardWithoutAsking &&
-        !(await confirmAction(`Discard all local changes to ${target.change.path}? This cannot be undone.`, 'Discard changes', 'Discard'))
+        !(await confirmAction(
+          `Discard all local changes to ${target.change.path}? Undo brings them back only until you close Balzar.`,
+          'Discard changes',
+          'Discard',
+        ))
       ) {
         return;
       }

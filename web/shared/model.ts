@@ -333,6 +333,19 @@ export interface Stash {
   message: string;
 }
 
+export interface ReflogEntry {
+  commit: Commit;
+  /** Git's own words, such as "reset: moving to HEAD~1". */
+  action: string;
+  at: string;
+}
+
+export interface UndoableAction {
+  /** Grows with every action, so a newer one can be told from an older. */
+  id: number;
+  label: string;
+}
+
 export interface RepoOverview {
   status: RepoStatus;
   branches: Branch[];
@@ -340,6 +353,7 @@ export interface RepoOverview {
   tags: string[];
   stashes: Stash[];
   operation: OperationInProgress | null;
+  undoable: UndoableAction | null;
 }
 
 export interface RemoteRepository {

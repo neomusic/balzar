@@ -22,8 +22,9 @@ import { parseOperation } from './repoState';
 const FIELD = '\x1f';
 const RECORD = '\x1e';
 
-/** One record per commit, in the field order `parseLog` reads. */
-export const LOG_FORMAT = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
+/** In the order `parseLog` reads them; anything after these is ignored there. */
+export const LOG_FIELDS = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'];
+export const LOG_FORMAT = LOG_FIELDS.join('%x1f') + '%x1e';
 
 export interface GitContext {
   gitPath: string;
@@ -249,7 +250,7 @@ export const parseStashes = (raw: string): Stash[] =>
       return { ref, message, index: Number(/\{(\d+)\}/.exec(ref)?.[1] ?? 0) };
     });
 
-export const readOverview = async (ctx: GitContext, gitDir: string): Promise<RepoOverview> => {
+export const readOverview = async (ctx: GitContext, gitDir: string): Promise<Omit<RepoOverview, 'undoable'>> => {
   const [status, branches, remotes, tags, stashes, remoteConfig, operation] = await Promise.all([
     git(ctx, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
     git(ctx, [

@@ -45,6 +45,14 @@ export const branchActions: readonly Action<'branch'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.branch.name, branch: ctx.facts.currentBranch! }),
   },
   {
+    id: 'branch.reflog',
+    target: 'branch',
+    group: 'manage',
+    label: () => 'Show reflog',
+    visible: (target) => !target.branch.remote,
+    run: (target, ctx) => ctx.repo.setView({ kind: 'reflog', ref: target.branch.name }),
+  },
+  {
     id: 'branch.reset',
     target: 'branch',
     group: 'manage',
@@ -62,7 +70,7 @@ export const branchActions: readonly Action<'branch'>[] = [
     label: () => 'Delete',
     visible: (target) => !target.branch.remote && !target.branch.current,
     run: async (target, ctx) => {
-      if (!(await confirmAction(`Delete branch "${target.branch.name}"? This cannot be undone.`, 'Delete branch', 'Delete'))) return;
+      if (!(await confirmAction(`Delete branch "${target.branch.name}"?`, 'Delete branch', 'Delete'))) return;
       await ctx.repo.act(() => ctx.api.deleteBranch(ctx.facts.project.id, target.branch.name), `Deleted ${target.branch.name}`);
     },
   },

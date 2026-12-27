@@ -40,7 +40,7 @@ function RailButton({ icon, label, active, onClick }: { icon: IconName; label: s
 }
 
 export function App({ openOnStart, screenshot = false }: { openOnStart?: string; screenshot?: boolean }) {
-  const { api, snapshot, toasts, attempt } = useApp();
+  const { api, snapshot, toasts, dismiss, attempt } = useApp();
   const [screen, setScreen] = useState<Screen>('repositories');
   const [openProjectId, setOpenProjectId] = useState<string | null>(() =>
     openOnStart ? null : (snapshot.projects.find((p) => p.id === snapshot.settings.lastOpenedProjectId)?.id ?? null),
@@ -131,6 +131,18 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
             )}
           >
             {t.text}
+            {t.action && (
+              <button
+                type="button"
+                className="ml-3 cursor-pointer font-medium text-accent hover:underline"
+                onClick={() => {
+                  dismiss(t.id);
+                  t.action!.run();
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>
