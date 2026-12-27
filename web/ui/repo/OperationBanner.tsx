@@ -31,6 +31,7 @@ export const OperationBanner = () => {
   const detail = [
     operation.kind === 'rebase' && operation.branch && operation.onto ? `${operation.branch} onto ${operation.onto.slice(0, 7)}` : null,
     operation.step ? `step ${operation.step.current} of ${operation.step.total}` : null,
+    operation.paused && conflicts === 0 ? 'stopped for you to change this commit: stage your changes, then continue' : null,
     nothingLeft ? 'nothing left to commit, so skip this step' : null,
   ]
     .filter(Boolean)

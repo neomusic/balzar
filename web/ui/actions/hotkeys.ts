@@ -33,5 +33,7 @@ export const PANE_HOTKEYS: readonly PaneHotkey[] = [
   { context: 'Working Copy', key: 'Space', description: 'Stage or unstage the selected lines, or the file' },
   { context: 'Working Copy', key: 'Backspace / Delete', description: 'Discard the selected lines, or the file (with confirmation)' },
   { context: 'Working Copy', key: 'Esc', description: 'Clear the selected lines' },
+  { context: 'Edit History', key: 'P / R / E / S / F / D', description: 'Keep, change message, edit, squash, squash without message or drop' },
+  { context: 'Edit History', key: 'Alt+↑ / ↓', description: 'Move the commit' },
   { context: 'Everywhere', key: 'Esc', description: 'Close the open dialog' },
 ];

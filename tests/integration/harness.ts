@@ -52,6 +52,7 @@ const GIT_STATE_FILES = [
   'rebase-merge/msgnum',
   'rebase-merge/end',
   'rebase-merge/stopped-sha',
+  'rebase-merge/amend',
   'rebase-merge/interactive',
   'rebase-apply/head-name',
   'rebase-apply/onto',

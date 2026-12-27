@@ -15,6 +15,17 @@ const copyAction = (id: string, label: string, value: (commit: Commit) => string
   },
 });
 
+const editAction = (action: 'reword' | 'squash' | 'drop', label: string): Action<'commits'> => ({
+  id: `commit.${action}`,
+  target: 'commits',
+  group: 'one',
+  startsOperation: true,
+  opensDialog: true,
+  label: () => label,
+  available: onBranch,
+  run: (target, ctx) => ctx.repo.setDialog({ kind: 'edit-commit', action, commit: target.commits[0]! }),
+});
+
 /** A local branch, other than the current one, whose tip is the clicked commit. */
 const branchAtTip = (target: TargetOf<'commits'>, facts: RepoFacts): string | undefined => {
   if (target.commits.length !== 1) return undefined;
@@ -94,6 +105,28 @@ export const commitActions: readonly Action<'commits'>[] = [
     opensDialog: true,
     label: () => 'Revert',
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'pick', action: 'revert', commits: target.commits }),
+  },
+  {
+    id: 'commit.editHistory',
+    target: 'commits',
+    group: 'reset',
+    label: () => 'Edit history',
+    visible: (target) => target.commits.length === 1,
+    children: [
+      editAction('reword', 'Change message'),
+      editAction('squash', 'Squash into the one before'),
+      editAction('drop', 'Drop'),
+      {
+        id: 'commit.editFrom',
+        target: 'commits',
+        group: 'several',
+        startsOperation: true,
+        opensDialog: true,
+        label: () => 'Edit from here on',
+        available: onBranch,
+        run: (target, ctx) => ctx.repo.setView({ kind: 'edit-history', from: target.commits[0]!.hash }),
+      },
+    ],
   },
   {
     id: 'commit.reset',

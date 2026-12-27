@@ -15,15 +15,11 @@ export const rebaseArgs = (onto: string, options: RebaseOptions, supportsUpdateR
 
 const lines = (raw: string): string[] => raw.split('\n').filter(Boolean);
 
-export const previewRebase = async (ctx: GitContext, onto: string, branch: string, supportsUpdateRefs: boolean): Promise<RebasePreview> => {
-  await verifyCommit(ctx, onto);
-  const range = `${onto}..${branch}`;
-  const [log, unpublished, heads, fastForward, conflicts] = await Promise.all([
+export const describeRange = async (ctx: GitContext, range: string, branch: string, supportsUpdateRefs: boolean) => {
+  const [log, unpublished, heads] = await Promise.all([
     git(ctx, ['log', `--format=${LOG_FORMAT}`, '--topo-order', range]),
     git(ctx, ['rev-list', range, '--not', '--remotes']),
-    supportsUpdateRefs ? git(ctx, ['for-each-ref', '--format=%(objectname) %(refname:short)', 'refs/heads']) : '',
-    isAncestor(ctx, branch, onto),
-    predictConflicts(ctx, onto, branch),
+    supportsUpdateRefs ? git(ctx, ['for-each-ref', '--format=%(objectname) %(refname:lstrip=2)', 'refs/heads']) : '',
   ]);
   const commits = parseLog(log);
   const local = new Set(lines(unpublished));
@@ -37,8 +33,20 @@ export const previewRebase = async (ctx: GitContext, onto: string, branch: strin
     commits: commits.filter((c) => c.parents.length < 2),
     merges: commits.filter((c) => c.parents.length > 1).length,
     published: commits.filter((c) => !local.has(c.hash)).length,
+    stackedBranches,
+  };
+};
+
+export const previewRebase = async (ctx: GitContext, onto: string, branch: string, supportsUpdateRefs: boolean): Promise<RebasePreview> => {
+  await verifyCommit(ctx, onto);
+  const [range, fastForward, conflicts] = await Promise.all([
+    describeRange(ctx, `${onto}..${branch}`, branch, supportsUpdateRefs),
+    isAncestor(ctx, branch, onto),
+    predictConflicts(ctx, onto, branch),
+  ]);
+  return {
+    ...range,
     relation: fastForward ? 'fast-forward' : (await isAncestor(ctx, onto, branch)) ? 'up-to-date' : 'diverged',
     conflicts: fastForward ? [] : conflicts,
-    stackedBranches,
   };
 };

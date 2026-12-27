@@ -30,6 +30,7 @@ export const parseOperation = (files: Record<string, string>): OperationInProgre
       branch: shortRef(read(`${dir}/head-name`)),
       onto: read(`${dir}/onto`),
       incoming: read('REBASE_HEAD') ?? read('rebase-merge/stopped-sha'),
+      ...('rebase-merge/amend' in files ? { paused: true } : {}),
       ...(total ? { step: { current, total } } : {}),
       ...(message ? { message } : {}),
     };

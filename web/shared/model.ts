@@ -151,7 +151,7 @@ export interface OperationInProgress {
   incoming?: string;
   /** MERGE_MSG / SQUASH_MSG, used to prefill the commit message. */
   message?: string;
-  /** True when the stop is not a conflict (rebase `edit`/`break`, empty cherry-pick). */
+  /** A rebase that stopped because it was told to, for the commit to be changed. */
   paused?: boolean;
 }
 
@@ -218,6 +218,23 @@ export interface RebasePreview {
   conflicts: string[] | null;
   /** Local branches inside the range; empty when Git is too old to move them. */
   stackedBranches: string[];
+}
+
+export interface RewriteRange {
+  /** Oldest first, the order Git works in. */
+  commits: Commit[];
+  /** How many are already on a remote: rewriting those calls for a force push. */
+  published: number;
+  /** Local branches inside the range; empty when Git is too old to move them. */
+  stackedBranches: string[];
+}
+
+export interface RewriteEntry {
+  hash: string;
+  /** `fixup` folds it into the nearest `pick` or `edit` before it. */
+  action: 'pick' | 'edit' | 'fixup' | 'drop';
+  /** For a `pick`, the message it ends up with once everything is folded into it; its own when missing. */
+  message?: string;
 }
 
 /** Shared by cherry-pick and revert. */

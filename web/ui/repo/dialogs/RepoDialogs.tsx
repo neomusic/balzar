@@ -8,6 +8,7 @@ import { PushDialog } from './PushDialog';
 import { RenameBranchDialog } from './RenameBranchDialog';
 import { UpstreamDialog } from './UpstreamDialog';
 import { ForcePushDialog } from './ForcePushDialog';
+import { EditCommitDialog } from './EditCommitDialog';
 import { MergeDialog } from './MergeDialog';
 import { PickDialog } from './PickDialog';
 import { RebaseDialog } from './RebaseDialog';
@@ -52,6 +53,8 @@ export const RepoDialogs = () => {
       return <ApplyPatchDialog file={dialog.file} onClose={close} />;
     case 'push':
       return <PushDialog branch={dialog.branch} onClose={close} />;
+    case 'edit-commit':
+      return <EditCommitDialog action={dialog.action} commit={dialog.commit} onClose={close} />;
     case 'rename-branch':
       return <RenameBranchDialog branch={dialog.branch} onClose={close} />;
     case 'upstream':

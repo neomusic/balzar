@@ -24,6 +24,7 @@ export type View =
   | { kind: 'history'; ref?: string }
   | { kind: 'reflog'; ref: string }
   | { kind: 'stash'; sha: string }
+  | { kind: 'edit-history'; from: string }
   | { kind: 'compare'; from: string; to: string | null; path?: string }
   | { kind: 'settings' };
 
@@ -43,6 +44,7 @@ export type RepoDialog =
   | { kind: 'upstream'; branch: Branch }
   | { kind: 'delete-branch'; branch: Branch }
   | { kind: 'create-tag'; target: string }
+  | { kind: 'edit-commit'; action: 'reword' | 'squash' | 'drop'; commit: Commit }
   | { kind: 'apply-patch'; file: string };
 
 export interface RepoController {

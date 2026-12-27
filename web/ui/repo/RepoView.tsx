@@ -9,6 +9,7 @@ import { CompareView } from './CompareView';
 import { DetachedBanner } from './DetachedBanner';
 import { RepoDialogs } from './dialogs/RepoDialogs';
 import { History } from './History';
+import { EditHistory } from './EditHistory';
 import { OperationBanner } from './OperationBanner';
 import { ProjectSettings } from './ProjectSettings';
 import { Reflog } from './Reflog';
@@ -28,6 +29,7 @@ const Main = () => {
   }
   if (view.kind === 'history') return <History project={project} refName={view.ref} version={version} />;
   if (view.kind === 'reflog') return <Reflog refName={view.ref} />;
+  if (view.kind === 'edit-history') return <EditHistory key={view.from} from={view.from} />;
   if (view.kind === 'stash') return <StashView sha={view.sha} />;
   if (view.kind === 'compare') return <CompareView key={JSON.stringify(view)} from={view.from} to={view.to} path={view.path} />;
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;

@@ -68,6 +68,7 @@ import { defaultRemote, previewForcePush, pushArgs, pushTarget, pushToArgs } fro
 import { parseOperation } from './repoState';
 import { previewReset } from './reset';
 import { verifyCommit } from './revisions';
+import { readRewriteRange, rewriteCommand } from './rewrite';
 import { applyStash, branchFromStash, dropStash, renameStash, showStash, stashSaveArgs } from './stash';
 import type { RunResult } from './process';
 import { Store } from './store';
@@ -183,10 +184,11 @@ export const createService = (store: Store): BalzarApi => {
   };
 
   /** For commands that write commits and may stop half-way: refuses to start on top of another one. */
-  const startOperation = async (projectId: string, args: readonly string[]): Promise<OperationOutcome> => {
+  const startOperation = async (projectId: string, args: readonly string[], env: Env = {}): Promise<OperationOutcome> => {
     const gitDir = await gitDirFor(projectId);
     await assertIdle(gitDir);
-    const ctx = await commitCtx(projectId);
+    const base = await commitCtx(projectId);
+    const ctx = { ...base, env: { ...base.env, ...env } };
     return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
   };
 
@@ -463,6 +465,13 @@ export const createService = (store: Store): BalzarApi => {
       recorded(projectId, `Fast-forward ${branch}`, 'keep', () => fastForwardBranch(repoCtx(projectId), branch, source)),
 
     previewRebase: async (projectId, onto, branch) => previewRebase(repoCtx(projectId), onto, branch, await supportsUpdateRefs()),
+
+    previewRewrite: async (projectId, from) => readRewriteRange(repoCtx(projectId), from, await supportsUpdateRefs()),
+
+    rewrite: async (projectId, entries, options) => {
+      const { args, env } = await rewriteCommand(repoCtx(projectId), entries, options, await supportsUpdateRefs());
+      return recorded(projectId, 'Edit history', 'keep', () => startOperation(projectId, args, env));
+    },
 
     rebase: async (projectId, onto, options) => {
       const args = rebaseArgs(onto, options, await supportsUpdateRefs());

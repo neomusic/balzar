@@ -157,6 +157,7 @@ describe('commits menu', () => {
       { id: 'commit.apply' },
       { id: 'commit.revert' },
       { kind: 'separator' },
+      { kind: 'submenu', label: 'Edit history' },
       { id: 'commit.reset', label: 'Reset main to here…' },
       { kind: 'separator' },
       { id: 'commit.createBranch' },

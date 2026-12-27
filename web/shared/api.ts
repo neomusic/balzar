@@ -39,6 +39,8 @@ import type {
   RepoOverview,
   ResetMode,
   ResetPreview,
+  RewriteEntry,
+  RewriteRange,
   Settings,
   Snapshot,
   StashOptions,
@@ -107,6 +109,10 @@ export interface BalzarApi {
   rebase(projectId: string, onto: string, options: RebaseOptions): Promise<OperationOutcome>;
   /** Onto HEAD, whatever order the hashes come in. */
   cherryPick(projectId: string, hashes: string[], options: PickOptions): Promise<OperationOutcome>;
+  /** The commits from this one to HEAD, to be edited. */
+  previewRewrite(projectId: string, from: string): Promise<RewriteRange>;
+  /** Replaces the last commits of the current branch with these steps, oldest first. */
+  rewrite(projectId: string, entries: RewriteEntry[], options: { autostash: boolean; updateRefs: boolean }): Promise<OperationOutcome>;
   /** Onto a branch that is not checked out, without touching the working copy. */
   cherryPickOnto(projectId: string, branch: string, hashes: string[], options: PickOptions): Promise<CherryPickResult>;
   revert(projectId: string, hashes: string[], options: PickOptions): Promise<OperationOutcome>;
