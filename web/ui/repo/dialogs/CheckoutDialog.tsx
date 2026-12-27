@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SwitchTarget } from '../../../shared/model';
-import { Button, Field, Modal, inputClass } from '../../components';
+import { Button, Field, Modal } from '../../components';
+import { RefInput } from '../RefInput';
 import { useRepo } from '../RepoProvider';
 
 export const CheckoutDialog = ({ onClose }: { onClose: () => void }) => {
@@ -35,20 +36,7 @@ export const CheckoutDialog = ({ onClose }: { onClose: () => void }) => {
       }
     >
       <Field label="Branch, tag or commit" hint="Tags and commits are checked out detached, without a branch.">
-        <input
-          autoFocus
-          list="checkout-refs"
-          className={`${inputClass} font-mono`}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && submit()}
-          placeholder="main, v1.0 or 3f2a1c9"
-        />
-        <datalist id="checkout-refs">
-          {[...branches.map((b) => b.name), ...tags].map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
+        <RefInput autoFocus value={value} onChange={setValue} onSubmit={submit} />
       </Field>
     </Modal>
   );

@@ -87,12 +87,12 @@ describe('branch menu', () => {
 
   test('offers Checkout and Delete on another local branch', () => {
     const spec = run(branchActions, branchTarget({ name: 'feature' }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.delete', 'branch.copyName']);
+    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.merge', 'branch.delete', 'branch.copyName']);
   });
 
   test('hides Delete and relabels Checkout for a remote branch', () => {
     const spec = run(branchActions, branchTarget({ name: 'origin/feature', remote: true }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.checkoutDetached', 'branch.copyName']);
+    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.checkoutDetached', 'branch.merge', 'branch.copyName']);
     const checkout = spec.find((item) => item.kind === 'item' && item.id === 'branch.checkout');
     expect(checkout).toMatchObject({ label: 'Checkout as local branch' });
   });
@@ -114,7 +114,13 @@ describe('branch menu', () => {
 describe('commits menu', () => {
   test('offers a detached checkout and the Copy submenu for a single commit', () => {
     const spec = run(commitActions, { kind: 'commits', commits: [commit()] }, makeContext());
-    expect(spec).toMatchObject([{ id: 'commit.checkout' }, { kind: 'separator' }, { kind: 'submenu', label: 'Copy' }]);
+    expect(spec).toMatchObject([
+      { id: 'commit.checkout' },
+      { kind: 'separator' },
+      { id: 'commit.merge', label: 'Merge into main…' },
+      { kind: 'separator' },
+      { kind: 'submenu', label: 'Copy' },
+    ]);
   });
 
   test('puts the local branch first when the commit is its tip', () => {

@@ -1,4 +1,5 @@
 import { copyText } from '../components';
+import { onBranch } from './build';
 import type { Action } from './types';
 
 export const tagActions: readonly Action<'tag'>[] = [
@@ -9,6 +10,16 @@ export const tagActions: readonly Action<'tag'>[] = [
     startsOperation: true,
     label: () => 'Checkout (detached)',
     run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'commit', rev: `refs/tags/${target.name}` }),
+  },
+  {
+    id: 'tag.merge',
+    target: 'tag',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Merge into ${facts.currentBranch ?? 'the current branch'}`,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: target.name, into: ctx.facts.currentBranch! }),
   },
   {
     id: 'tag.copyName',

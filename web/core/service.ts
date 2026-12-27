@@ -27,7 +27,8 @@ import { applyIdentity, readRepoIdentity, sshEnvFor } from './identity';
 import type { Env } from './native';
 import { native } from './native';
 import { onePasswordStatus } from './onepassword';
-import { continueOperation, runStateful } from './operations';
+import { fastForwardBranch, mergeArgs, previewMerge } from './merge';
+import { assertIdle, continueOperation, runStateful } from './operations';
 import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { parseOperation } from './repoState';
@@ -306,6 +307,18 @@ export const createService = (store: Store): BalzarApi => {
     previewSwitch: (projectId) => previewSwitch(repoCtx(projectId)),
 
     switchTo: async (projectId, target, strategy) => switchTo(repoCtx(projectId), await gitDirFor(projectId), target, strategy),
+
+    previewMerge: (projectId, source, into) => previewMerge(repoCtx(projectId), source, into),
+
+    merge: async (projectId, source, options) => {
+      const gitDir = await gitDirFor(projectId);
+      await assertIdle(gitDir);
+      const ctx = await commitCtx(projectId);
+      const args = mergeArgs(source, options);
+      return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
+    },
+
+    fastForwardBranch: (projectId, branch, source) => fastForwardBranch(repoCtx(projectId), branch, source),
 
     createBranch: async (projectId, name, checkout) => {
       await git(repoCtx(projectId), checkout ? ['checkout', '-b', name] : ['branch', name]);

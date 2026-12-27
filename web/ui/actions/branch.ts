@@ -1,5 +1,6 @@
 import { copyText } from '../components';
 import { confirmAction } from '../confirm';
+import { onBranch } from './build';
 import type { Action } from './types';
 
 export const branchActions: readonly Action<'branch'>[] = [
@@ -20,6 +21,17 @@ export const branchActions: readonly Action<'branch'>[] = [
     label: () => 'Checkout detached',
     visible: (target) => target.branch.remote,
     run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'commit', rev: `refs/remotes/${target.branch.name}` }),
+  },
+  {
+    id: 'branch.merge',
+    target: 'branch',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Merge into ${facts.currentBranch ?? 'the current branch'}`,
+    visible: (target) => !target.branch.current,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: target.branch.name, into: ctx.facts.currentBranch! }),
   },
   {
     id: 'branch.delete',

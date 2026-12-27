@@ -1,5 +1,6 @@
 import type { FileChange } from '../../shared/model';
 import { confirmAction } from '../confirm';
+import { onBranch } from './build';
 import type { Action, RepoFacts } from './types';
 
 const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict);
@@ -94,6 +95,17 @@ export const repoActions: readonly Action<'repo'>[] = [
     label: () => 'Checkout',
     available: (_target, facts) => facts.overview.status.head !== null || 'There are no commits yet',
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'checkout' }),
+  },
+  {
+    id: 'repo.merge',
+    target: 'repo',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    accelerator: 'CmdOrCtrl+Shift+M',
+    label: () => 'Merge',
+    available: onBranch,
+    run: (_target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: '', into: ctx.facts.currentBranch! }),
   },
   {
     id: 'repo.createBranch',

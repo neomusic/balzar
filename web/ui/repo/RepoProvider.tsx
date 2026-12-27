@@ -19,7 +19,8 @@ import { useApp } from '../context';
 export type View = { kind: 'changes' } | { kind: 'history'; ref?: string } | { kind: 'settings' };
 
 export type RepoDialog =
-  | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean }
+  | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean; then?: RepoDialog }
+  | { kind: 'merge'; source: string; into: string }
   | { kind: 'checkout' }
   | { kind: 'create-branch'; checkout: boolean };
 
@@ -47,9 +48,12 @@ export interface RepoController {
   operate: (label: string, action: () => Promise<OperationOutcome>) => Promise<OperationOutcome | undefined>;
   dialog: RepoDialog | null;
   setDialog: (dialog: RepoDialog | null) => void;
-  /** The one way to change branch or commit: switches right away, or asks first when work could be left behind. */
-  requestSwitch: (target: SwitchTarget) => Promise<void>;
-  runSwitch: (target: SwitchTarget, strategy: DirtyStrategy) => Promise<void>;
+  /**
+   * The one way to change branch or commit: switches right away, or asks first when work could be
+   * left behind. `then` opens once the switch has happened.
+   */
+  requestSwitch: (target: SwitchTarget, then?: RepoDialog) => Promise<void>;
+  runSwitch: (target: SwitchTarget, strategy: DirtyStrategy, then?: RepoDialog) => Promise<void>;
 }
 
 const wouldOverwrite = (error: unknown): boolean =>
@@ -152,7 +156,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   );
 
   const runSwitch = useCallback(
-    async (target: SwitchTarget, strategy: DirtyStrategy) => {
+    async (target: SwitchTarget, strategy: DirtyStrategy, then?: RepoDialog) => {
       const name = describeTarget(target);
       const result = await act(async () => {
         try {
@@ -164,19 +168,20 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
         }
       });
       if (!result) return;
-      if (result !== 'switched') setDialog({ kind: 'switch', target, preview: result, blocked: true });
-      else if (strategy === 'stash') notify('success', `Switched to ${name}. Your changes are in the latest stash.`);
+      if (result !== 'switched') return setDialog({ kind: 'switch', target, preview: result, blocked: true, then });
+      if (strategy === 'stash') notify('success', `Switched to ${name}. Your changes are in the latest stash.`);
       else notify('success', `Switched to ${name}`);
+      if (then) setDialog(then);
     },
     [act, api, notify, project.id],
   );
 
   const requestSwitch = useCallback(
-    async (target: SwitchTarget) => {
+    async (target: SwitchTarget, then?: RepoDialog) => {
       const preview = await attempt(() => api.previewSwitch(project.id));
       if (!preview) return;
-      if (preview.dirty || preview.orphaned.length > 0) setDialog({ kind: 'switch', target, preview, blocked: false });
-      else await runSwitch(target, 'bring');
+      if (preview.dirty || preview.orphaned.length > 0) setDialog({ kind: 'switch', target, preview, blocked: false, then });
+      else await runSwitch(target, 'bring', then);
     },
     [api, attempt, project.id, runSwitch],
   );

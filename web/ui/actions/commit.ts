@@ -1,5 +1,6 @@
 import type { Commit } from '../../shared/model';
 import { copyText } from '../components';
+import { onBranch } from './build';
 import type { Action, RepoFacts, TargetOf } from './types';
 
 const copyAction = (id: string, label: string, value: (commit: Commit) => string): Action<'commits'> => ({
@@ -40,6 +41,17 @@ export const commitActions: readonly Action<'commits'>[] = [
     available: (target, { overview: { status } }) =>
       !(status.detached && status.head === target.commits[0]!.hash) || 'This commit is already checked out',
     run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'commit', rev: target.commits[0]!.hash }),
+  },
+  {
+    id: 'commit.merge',
+    target: 'commits',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Merge into ${facts.currentBranch ?? 'the current branch'}`,
+    visible: (target, facts) => target.commits.length === 1 && target.commits[0]!.hash !== facts.overview.status.head,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'merge', source: target.commits[0]!.shortHash, into: ctx.facts.currentBranch! }),
   },
   {
     id: 'commit.copy',

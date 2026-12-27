@@ -10,8 +10,8 @@ const isAvailable = (intent: DropIntent, facts: RepoFacts): boolean => {
 
 /**
  * What dropping `payload` on `target` would do, right now. Cells with no backing registry action yet
- * (commits anywhere, branch onto branch, branch/tag onto a remote, stash onto anything but working
- * copy, files onto the stash area) return no intent — they wait on docs 06, 08, 09, 15 and 20.
+ * (commits anywhere, branch/tag onto a remote, stash onto anything but working copy, files onto the
+ * stash area) return no intent.
  */
 export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: RepoFacts): DropIntent[] => {
   const candidates: DropIntent[] = [];
@@ -24,6 +24,14 @@ export const intentsFor = (payload: DragPayload, target: DropTargetSpec, facts: 
         target: { kind: 'branch', branch },
         label: `Checkout ${branch.name} as local branch`,
       });
+  }
+
+  if (payload.kind === 'branch' && target.kind === 'local-branch' && payload.name !== target.name) {
+    candidates.push({
+      actionId: 'branch-pair.merge',
+      target: { kind: 'branch-pair', source: payload.name, into: target.name },
+      label: `Merge ${payload.name} into ${target.name}`,
+    });
   }
 
   if (payload.kind === 'tag' && target.kind === 'working-copy') {

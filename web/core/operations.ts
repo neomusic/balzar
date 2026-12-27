@@ -5,6 +5,12 @@ import { native } from './native';
 import type { RunResult } from './process';
 import { parseOperation } from './repoState';
 
+/** A finished squash only leaves a message behind, so it does not count as an operation to close first. */
+export const assertIdle = async (gitDir: string): Promise<void> => {
+  const operation = parseOperation(await native.readGitState(gitDir));
+  if (operation && operation.kind !== 'squash') throw new Error(`Finish or abort the ${operation.kind} in progress first`);
+};
+
 /**
  * Runs a command that may stop half-way (merge, cherry-pick, revert, rebase, am). A non-zero exit
  * is not an error when the repository is now in an operation: that is a stop the user resolves

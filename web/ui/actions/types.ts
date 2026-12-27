@@ -19,6 +19,8 @@ export type Target =
   | { kind: 'tag'; name: string }
   | { kind: 'wc-file'; change: FileChange; staged: boolean }
   | { kind: 'stash'; stash: Stash }
+  /** One branch dropped onto another. */
+  | { kind: 'branch-pair'; source: string; into: string }
   | { kind: 'repo' };
 
 export type TargetOf<K extends Target['kind']> = Extract<Target, { kind: K }>;

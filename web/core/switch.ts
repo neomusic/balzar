@@ -1,8 +1,7 @@
 import type { DirtyStrategy, SwitchPreview, SwitchTarget } from '../shared/model';
 import { describeTarget } from '../shared/switchTarget';
 import { git, gitRaw, LOG_FORMAT, parseLog, parseStatus, type GitContext } from './git';
-import { native } from './native';
-import { parseOperation } from './repoState';
+import { assertIdle } from './operations';
 
 const resolve = async (ctx: GitContext, ref: string): Promise<string> =>
   (await git(ctx, ['rev-parse', '--verify', '-q', ref], { allowFailure: true })).trim();
@@ -40,8 +39,7 @@ const branchArgs = async (ctx: GitContext, name: string): Promise<string[]> => {
 };
 
 export const switchTo = async (ctx: GitContext, gitDir: string, target: SwitchTarget, strategy: DirtyStrategy): Promise<void> => {
-  const operation = parseOperation(await native.readGitState(gitDir));
-  if (operation && operation.kind !== 'squash') throw new Error(`Finish or abort the ${operation.kind} in progress first`);
+  await assertIdle(gitDir);
 
   // Resolved before stashing, so a bad target never touches the working copy.
   const args =

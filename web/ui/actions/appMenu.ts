@@ -155,6 +155,8 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
     entries: [
       { kind: 'action', id: 'repo.checkout' },
       { kind: 'action', id: 'repo.createBranch' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.merge' },
     ],
   },
   {

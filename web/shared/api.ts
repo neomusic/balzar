@@ -10,6 +10,8 @@ import type {
   DirtyStrategy,
   GitVersion,
   Identity,
+  MergeOptions,
+  MergePreview,
   OnePasswordStatus,
   OperationOutcome,
   Project,
@@ -62,6 +64,10 @@ export interface BalzarApi {
   previewSwitch(projectId: string): Promise<SwitchPreview>;
   /** Rejects with a `GitError` when `bring` would overwrite local changes; nothing has moved by then. */
   switchTo(projectId: string, target: SwitchTarget, strategy: DirtyStrategy): Promise<void>;
+  /** Changes nothing: compares `source` with the branch it would be merged into. */
+  previewMerge(projectId: string, source: string, into: string): Promise<MergePreview>;
+  merge(projectId: string, source: string, options: MergeOptions): Promise<OperationOutcome>;
+  fastForwardBranch(projectId: string, branch: string, source: string): Promise<void>;
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;

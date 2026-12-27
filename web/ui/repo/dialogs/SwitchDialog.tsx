@@ -3,7 +3,7 @@ import type { DirtyStrategy, SwitchPreview, SwitchTarget } from '../../../shared
 import { describeTarget } from '../../../shared/switchTarget';
 import { Button, Field, Modal, inputClass } from '../../components';
 import { useApp } from '../../context';
-import { useRepo } from '../RepoProvider';
+import { useRepo, type RepoDialog } from '../RepoProvider';
 
 const MAX_ORPHANS_SHOWN = 5;
 
@@ -23,12 +23,14 @@ export const SwitchDialog = ({
   target,
   preview,
   blocked,
+  then,
   onClose,
 }: {
   target: SwitchTarget;
   preview: SwitchPreview;
   /** Git already refused to carry the changes along. */
   blocked: boolean;
+  then?: RepoDialog;
   onClose: () => void;
 }) => {
   const { api, busy } = useApp();
@@ -48,7 +50,7 @@ export const SwitchDialog = ({
       if (!created) return;
     }
     onClose();
-    await runSwitch(target, asksAboutChanges ? strategy : 'bring');
+    await runSwitch(target, asksAboutChanges ? strategy : 'bring', then);
   };
 
   return (

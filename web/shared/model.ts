@@ -178,6 +178,27 @@ export interface SwitchPreview {
   previousBranch: string | null;
 }
 
+export type MergeStrategy = 'default' | 'no-ff' | 'ff-only' | 'squash';
+
+export interface MergeOptions {
+  strategy: MergeStrategy;
+  /** Empty keeps Git's own; ignored when the strategy makes no merge commit. */
+  message: string;
+  autostash: boolean;
+  allowUnrelated: boolean;
+}
+
+export interface MergePreview {
+  relation: 'up-to-date' | 'fast-forward' | 'diverged' | 'unrelated';
+  /** Commits the source brings in. */
+  incoming: number;
+  /** Files that would conflict; null when Git cannot tell. */
+  conflicts: string[] | null;
+  defaultMessage: string;
+  /** The user's `merge.ff`, when it changes what the default strategy does. */
+  configuredFf: 'only' | 'never' | null;
+}
+
 export interface GitVersion {
   major: number;
   minor: number;

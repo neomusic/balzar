@@ -1,6 +1,7 @@
 import { useRepo } from '../RepoProvider';
 import { CheckoutDialog } from './CheckoutDialog';
 import { CreateBranchDialog } from './CreateBranchDialog';
+import { MergeDialog } from './MergeDialog';
 import { SwitchDialog } from './SwitchDialog';
 
 export const RepoDialogs = () => {
@@ -9,7 +10,9 @@ export const RepoDialogs = () => {
 
   switch (dialog?.kind) {
     case 'switch':
-      return <SwitchDialog target={dialog.target} preview={dialog.preview} blocked={dialog.blocked} onClose={close} />;
+      return <SwitchDialog target={dialog.target} preview={dialog.preview} blocked={dialog.blocked} then={dialog.then} onClose={close} />;
+    case 'merge':
+      return <MergeDialog source={dialog.source} into={dialog.into} onClose={close} />;
     case 'checkout':
       return <CheckoutDialog onClose={close} />;
     case 'create-branch':
