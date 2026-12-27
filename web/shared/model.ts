@@ -66,6 +66,8 @@ export interface Project {
   accountId?: string;
   addedAt: string;
   lastOpenedAt?: string;
+  /** The project it was opened from, for a worktree of its. */
+  parentId?: string;
 }
 
 export interface GitBehaviour {
@@ -501,12 +503,29 @@ export interface UndoableAction {
   label: string;
 }
 
+/** A folder with a branch of the repository checked out in it. */
+export interface Worktree {
+  path: string;
+  head: string;
+  /** Null when HEAD is detached there. */
+  branch: string | null;
+  /** The repository's own folder, as opposed to one added later. */
+  main: boolean;
+  locked: boolean;
+  /** Its folder is no longer there. */
+  missing: boolean;
+}
+
+/** Why a worktree was left alone, if it was. */
+export type RemoveWorktreeResult = 'removed' | 'has-changes' | 'has-commits';
+
 export interface RepoOverview {
   status: RepoStatus;
   branches: Branch[];
   remotes: Remote[];
   tags: string[];
   stashes: Stash[];
+  worktrees: Worktree[];
   operation: OperationInProgress | null;
   undoable: UndoableAction | null;
 }

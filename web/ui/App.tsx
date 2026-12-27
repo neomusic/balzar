@@ -113,7 +113,7 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
       <div className="flex min-h-0 min-w-0 flex-col">
         <div className="flex min-h-0 flex-1 flex-col">
           {screen === 'repositories' && openProject ? (
-            <RepoView key={openProject.id} project={openProject} onBack={closeProject} />
+            <RepoView key={openProject.id} project={openProject} onBack={closeProject} onOpen={open} />
           ) : screen === 'repositories' ? (
             <Repositories onOpen={open} />
           ) : screen === 'accounts' ? (

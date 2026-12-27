@@ -21,8 +21,8 @@ import type {
   Identity,
   LineAction,
   LineSelection,
-  MergeOptions,
   MergeFile,
+  MergeOptions,
   MergePreview,
   NewBranch,
   NewTag,
@@ -38,6 +38,7 @@ import type {
   ReflogEntry,
   RemoteDraft,
   RemoteRepository,
+  RemoveWorktreeResult,
   RepoIdentity,
   RepoOverview,
   ResetMode,
@@ -193,6 +194,13 @@ export interface BalzarApi {
   saveRemote(projectId: string, draft: RemoteDraft): Promise<void>;
   removeRemote(projectId: string, name: string): Promise<void>;
   testConnection(projectId: string): Promise<string>;
+  /** Checks out a branch in a new folder, creating it first when there is a `start`. */
+  addWorktree(projectId: string, path: string, branch: string, start?: string): Promise<void>;
+  /** Unless forced, does nothing if something in there exists nowhere else. */
+  removeWorktree(projectId: string, path: string, force: boolean): Promise<RemoveWorktreeResult>;
+  lockWorktree(projectId: string, path: string, locked: boolean): Promise<void>;
+  /** The project for a folder that belongs to this one, added with the same identity and account if it is new. */
+  linkedProject(projectId: string, path: string): Promise<Project>;
   openExternal(url: string): Promise<void>;
   revealInFolder(path: string): Promise<void>;
   /** Opens a tracked or untracked file in the repository with the OS default app. */

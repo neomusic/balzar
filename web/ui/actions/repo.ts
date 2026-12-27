@@ -20,6 +20,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
     remotes: [],
     tags: [],
     stashes: [],
+    worktrees: [],
     operation: null,
     undoable: null,
   },
@@ -240,6 +241,7 @@ export const repoActions: readonly Action<'repo'>[] = [
   onCurrentBranch('branch.push', 'Push To'),
   onCurrentBranch('branch.rename', 'Rename Current Branch'),
   onCurrentBranch('branch.upstream', 'Set Upstream'),
+  onCurrentBranch('branch.worktree', 'New Worktree'),
   onCurrentBranch('branch.createRequest', 'Create Pull Request'),
   {
     id: 'repo.createBranch',

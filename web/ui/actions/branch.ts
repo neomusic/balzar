@@ -18,6 +18,10 @@ export const branchActions: readonly Action<'branch'>[] = [
     startsOperation: true,
     label: (target) => (target.branch.remote ? 'Checkout as local branch' : 'Checkout'),
     visible: (target) => !target.branch.current,
+    available: ({ branch }, facts) => {
+      const elsewhere = branch.remote ? undefined : facts.overview.worktrees.find((w) => w.branch === branch.name);
+      return !elsewhere || `Already open in ${elsewhere.path}`;
+    },
     run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'branch', name: target.branch.name }),
   },
   {
@@ -105,6 +109,19 @@ export const branchActions: readonly Action<'branch'>[] = [
         checkout: ctx.settings.git.createBranchCheckout,
         start: branch.name,
         name: branch.remote ? localNameOf(branch.name, ctx.facts.overview.remotes) : undefined,
+      }),
+  },
+  {
+    id: 'branch.worktree',
+    target: 'branch',
+    group: 'create',
+    opensDialog: true,
+    label: () => 'Open in a new worktree',
+    run: ({ branch }, ctx) =>
+      ctx.repo.setDialog({
+        kind: 'worktree',
+        branch,
+        name: branch.remote ? localNameOf(branch.name, ctx.facts.overview.remotes) : branch.name,
       }),
   },
   {

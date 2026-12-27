@@ -1,5 +1,5 @@
 import { afterEach } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GitContext } from '../../web/core/git';
@@ -74,6 +74,12 @@ native.readGitState = async (gitDir: string) => {
   }
   return found;
 };
+
+native.pathExists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 
 const createdDirs: string[] = [];
 

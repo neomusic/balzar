@@ -110,7 +110,7 @@ const RefTree = <T extends { name: string }>({
   });
 
 export const Sidebar = () => {
-  const { overview, view, setView, requestSwitch } = useRepo();
+  const { project, overview, view, setView, requestSwitch, openFolder } = useRepo();
   const openMenu = useContextMenu();
   const ctx = useActionContext();
   const [typed, setFilter] = useState('');
@@ -238,6 +238,26 @@ export const Sidebar = () => {
           {`Show all ${tags.length} tags`}
         </button>
       )}
+
+      {(overview?.worktrees.length ?? 0) > 1 && <SidebarGroup>Worktrees</SidebarGroup>}
+      {(overview?.worktrees.length ?? 0) > 1 &&
+        overview?.worktrees.map((w) => (
+          <SidebarItem
+            key={w.path}
+            icon={w.locked ? 'lock' : 'folder'}
+            label={w.branch ?? w.head.slice(0, 7)}
+            title={w.missing ? `${w.path}\nThis folder is gone` : w.path}
+            onDoubleClick={() => !w.missing && w.path !== project.path && void openFolder(w.path)}
+            onContextMenu={openMenu({ kind: 'worktree', worktree: w })}
+            trailing={
+              w.path === project.path ? (
+                <span className="size-1.5 rounded-full bg-accent-2" title="The one that is open" />
+              ) : (
+                <span className="max-w-[90px] truncate text-xs text-faint">{w.missing ? 'missing' : w.path.split(/[\\/]/).at(-1)}</span>
+              )
+            }
+          />
+        ))}
 
       {(overview?.stashes.length ?? 0) > 0 && <SidebarGroup>Stashes</SidebarGroup>}
       {overview?.stashes.map((s) => (

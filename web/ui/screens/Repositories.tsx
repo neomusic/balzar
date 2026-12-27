@@ -110,6 +110,7 @@ export function Repositories({ onOpen }: { onOpen(project: Project): void }) {
           {projects.map((project) => {
             const identity = identityOf(project.identityId);
             const account = accountOf(project.accountId);
+            const parent = snapshot.projects.find((p) => p.id === project.parentId);
             return (
               <Card key={project.id} onClick={() => onOpen(project)}>
                 <div className="flex items-start gap-2">
@@ -141,6 +142,11 @@ export function Repositories({ onOpen }: { onOpen(project: Project): void }) {
                   )}
                   {identity && identity.ssh.kind !== 'default' && (
                     <Badge icon="key">{identity.ssh.kind === 'onepassword' ? '1Password' : 'Key file'}</Badge>
+                  )}
+                  {parent && (
+                    <Badge icon="folder" title={parent.path}>
+                      {`Part of ${parent.name}`}
+                    </Badge>
                   )}
                   {account && <Badge icon="cloud">{account.label}</Badge>}
                   <span className="flex-1 text-right text-faint">{relativeTime(project.lastOpenedAt ?? project.addedAt)}</span>

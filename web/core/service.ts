@@ -13,6 +13,7 @@ import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
+import { addWorktreeArgs, listWorktrees, lockWorktree, removeWorktree } from './worktrees';
 import { readMergeFile, saveMergeFile } from './mergeFile';
 import {
   applyAsChanges,
@@ -208,6 +209,8 @@ export const createService = (store: Store): BalzarApi => {
     return output.join('\n');
   };
 
+  const worktreesOf = async (projectId: string) => listWorktrees(repoCtx(projectId), atLeast(await gitVersion(), 2, 36));
+
   const supportsUpdateRefs = async () => atLeast(await gitVersion(), 2, 38);
 
   const operationFor = async (projectId: string): Promise<{ gitDir: string; operation: OperationInProgress }> => {
@@ -354,8 +357,11 @@ export const createService = (store: Store): BalzarApi => {
       await store.upsertProject({ ...project, lastOpenedAt: new Date().toISOString() });
       if (store.settings.lastOpenedProjectId !== projectId) await store.updateSettings({ lastOpenedProjectId: projectId });
       try {
-        const overview = await readOverview(repoCtx(projectId), await gitDirFor(projectId));
-        return { ...overview, undoable: overview.operation ? null : journal.latest(projectId, overview.status) };
+        const [overview, worktrees] = await Promise.all([
+          readOverview(repoCtx(projectId), await gitDirFor(projectId)),
+          worktreesOf(projectId),
+        ]);
+        return { ...overview, worktrees, undoable: overview.operation ? null : journal.latest(projectId, overview.status) };
       } catch (e) {
         gitDirs.delete(projectId);
         throw e;
@@ -702,6 +708,27 @@ export const createService = (store: Store): BalzarApi => {
       const ctx = await commitCtx(projectId);
       const args = [operation.kind, '--skip'];
       return runStateful(ctx, gitDir, args, () => gitRaw(ctx, args));
+    },
+
+    addWorktree: async (projectId, path, branch, start) => {
+      // Over the network, because the checkout may have large files to download.
+      await network(`Create worktree for ${branch}`, await networkCtx(projectId), addWorktreeArgs(path, branch, start));
+    },
+
+    removeWorktree: async (projectId, path, force) => {
+      const worktree = (await worktreesOf(projectId)).find((w) => w.path === path);
+      if (!worktree || worktree.main) throw new Error(`${path} is not a worktree that can be removed`);
+      const result = await removeWorktree(repoCtx(projectId), worktree, force);
+      const project = store.projects.find((p) => samePath(p.path, path));
+      if (result === 'removed' && project) await store.removeProject(project.id);
+      return result;
+    },
+
+    lockWorktree: (projectId, path, locked) => lockWorktree(repoCtx(projectId), path, locked),
+
+    linkedProject: async (projectId, path) => {
+      const { identityId, accountId } = store.project(projectId);
+      return registerProject(path, { parentId: projectId, ...(identityId ? { identityId } : {}), ...(accountId ? { accountId } : {}) });
     },
 
     openExternal: async (url) => {

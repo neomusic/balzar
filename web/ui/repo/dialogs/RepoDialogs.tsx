@@ -16,6 +16,7 @@ import { ResetDialog } from './ResetDialog';
 import { StashDialog } from './StashDialog';
 import { StashNameDialog } from './StashNameDialog';
 import { SwitchDialog } from './SwitchDialog';
+import { WorktreeDialog } from './WorktreeDialog';
 
 export const RepoDialogs = () => {
   const { dialog, setDialog } = useRepo();
@@ -55,6 +56,8 @@ export const RepoDialogs = () => {
       return <PushDialog branch={dialog.branch} onClose={close} />;
     case 'edit-commit':
       return <EditCommitDialog action={dialog.action} commit={dialog.commit} onClose={close} />;
+    case 'worktree':
+      return <WorktreeDialog branch={dialog.branch} name={dialog.name} onClose={close} />;
     case 'rename-branch':
       return <RenameBranchDialog branch={dialog.branch} onClose={close} />;
     case 'upstream':

@@ -20,6 +20,7 @@ const overview = (operation: RepoOverview['operation'] = null): RepoOverview => 
   stashes: [],
   operation,
   undoable: null,
+  worktrees: [],
 });
 
 const settings: Settings = {
@@ -88,6 +89,7 @@ describe('branch menu', () => {
     expect(idsOf(spec)).toEqual([
       'branch.reflog',
       'branch.createBranch',
+      'branch.worktree',
       'branch.createTag',
       'branch.rename',
       'branch.upstream',
@@ -105,6 +107,7 @@ describe('branch menu', () => {
       'branch.compare',
       'branch.reflog',
       'branch.createBranch',
+      'branch.worktree',
       'branch.createTag',
       'branch.rename',
       'branch.upstream',
@@ -123,6 +126,7 @@ describe('branch menu', () => {
       'branch.rebase',
       'branch.compare',
       'branch.createBranch',
+      'branch.worktree',
       'branch.createTag',
       'branch.delete',
       'branch.copyName',

@@ -81,8 +81,8 @@ const RepoShell = () => {
   );
 };
 
-export const RepoView = ({ project, onBack }: { project: Project; onBack: () => void }) => (
-  <RepoProvider project={project} onClose={onBack}>
+export const RepoView = ({ project, onBack, onOpen }: { project: Project; onBack: () => void; onOpen: (project: Project) => void }) => (
+  <RepoProvider project={project} onClose={onBack} onOpen={onOpen}>
     <RepoShell />
   </RepoProvider>
 );

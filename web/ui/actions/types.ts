@@ -11,6 +11,7 @@ import type {
   RepoOverview,
   Settings,
   Stash,
+  Worktree,
 } from '../../shared/model';
 import type { ToastAction } from '../context';
 import type { RepoController } from '../repo/RepoProvider';
@@ -26,6 +27,7 @@ export type Target =
   /** `currentPath` is there when the file may have been renamed since. */
   | { kind: 'commit-file'; hash: string; path: string; deleted: boolean; currentPath?: string }
   | { kind: 'stash'; stash: Stash }
+  | { kind: 'worktree'; worktree: Worktree }
   /** One branch dropped onto another. */
   | { kind: 'branch-pair'; source: string; into: string }
   /** Commits dropped onto a branch. */

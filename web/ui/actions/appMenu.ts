@@ -171,6 +171,7 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.createBranch' },
       { kind: 'action', id: 'repo.branch.rename' },
       { kind: 'action', id: 'repo.branch.upstream' },
+      { kind: 'action', id: 'repo.branch.worktree' },
       { kind: 'separator' },
       { kind: 'action', id: 'repo.merge' },
       { kind: 'action', id: 'repo.rebase' },

@@ -44,6 +44,7 @@ export type RepoDialog =
   | { kind: 'stash-name'; purpose: 'branch' | 'rename'; stash: Stash }
   | { kind: 'checkout' }
   | { kind: 'create-branch'; checkout: boolean; start?: string; name?: string }
+  | { kind: 'worktree'; branch: Branch; name: string }
   | { kind: 'rename-branch'; branch: Branch }
   | { kind: 'upstream'; branch: Branch }
   | { kind: 'delete-branch'; branch: Branch }
@@ -72,6 +73,8 @@ export interface RepoController {
   setSelectedCommits: (commits: readonly Commit[]) => void;
   reload: () => Promise<void>;
   close: () => void;
+  /** Opens a folder that belongs to this repository in place of it, such as a worktree. */
+  openFolder: (path: string) => Promise<void>;
   /** Runs an action, reloads, and says how it went; the message offers Undo when there is something to undo. */
   act: <T>(action: () => Promise<T>, success?: string | ((result: T) => string | null)) => Promise<T | undefined>;
   undo: () => Promise<void>;
@@ -93,7 +96,17 @@ const wouldOverwrite = (error: unknown): boolean =>
 
 const Ctx = createContext<RepoController | null>(null);
 
-export const RepoProvider = ({ project, onClose, children }: { project: Project; onClose: () => void; children: ReactNode }) => {
+export const RepoProvider = ({
+  project,
+  onClose,
+  onOpen,
+  children,
+}: {
+  project: Project;
+  onClose: () => void;
+  onOpen: (project: Project) => void;
+  children: ReactNode;
+}) => {
   const { api, snapshot, attempt, notify } = useApp();
   const [overview, setOverview] = useState<RepoOverview | null>(null);
   const [repoIdentity, setRepoIdentity] = useState<RepoIdentity | null>(null);
@@ -168,6 +181,14 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
     );
   }, [act, api, project.id]);
   undoRef.current = undo;
+
+  const openFolder = useCallback(
+    async (path: string) => {
+      const linked = await attempt(() => api.linkedProject(project.id, path));
+      if (linked) onOpen(linked);
+    },
+    [api, attempt, onOpen, project.id],
+  );
 
   const network = useCallback(
     async (label: string, action: () => Promise<string>) => {
@@ -263,6 +284,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       setSelectedCommits,
       reload,
       close: onClose,
+      openFolder,
       act,
       undo,
       network,
@@ -287,6 +309,7 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
       selectedCommits,
       reload,
       onClose,
+      openFolder,
       act,
       undo,
       network,
