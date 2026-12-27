@@ -29,7 +29,7 @@ const Main = () => {
   if (view.kind === 'changes') {
     return <WorkingCopy project={project} status={overview.status} identity={identity} repoIdentity={repoIdentity} />;
   }
-  if (view.kind === 'history') return <History project={project} refName={view.ref} version={version} />;
+  if (view.kind === 'history') return <History project={project} refName={view.ref} goTo={view.commit} version={version} />;
   if (view.kind === 'reflog') return <Reflog refName={view.ref} />;
   if (view.kind === 'edit-history') return <EditHistory key={view.from} from={view.from} />;
   if (view.kind === 'file-history') return <FileHistory key={JSON.stringify(view)} path={view.path} from={view.ref} />;

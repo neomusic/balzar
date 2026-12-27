@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Project } from '../shared/model';
 import { ActivityPanel } from './ActivityPanel';
+import type { CommandContext } from './actions/appMenu';
 import { useAppMenu } from './actions/useAppMenu';
 import { useApp } from './context';
 import { cx } from './cx';
 import { Icon, Logo, type IconName } from './icons';
+import { CommandPalette } from './palette/CommandPalette';
 import { RepoView } from './repo/RepoView';
 import { Accounts } from './screens/Accounts';
 import { Identities } from './screens/Identities';
@@ -47,36 +49,47 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
     openOnStart ? null : (snapshot.projects.find((p) => p.id === snapshot.settings.lastOpenedProjectId)?.id ?? null),
   );
   const openProject = snapshot.projects.find((p) => p.id === openProjectId);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const startedWith = useRef<string | undefined>(undefined);
 
-  const closeProject = () => {
+  const closeProject = useCallback(() => {
     setOpenProjectId(null);
     void api.saveSettings({ lastOpenedProjectId: undefined });
-  };
+  }, [api]);
 
-  const go = (target: Screen) => {
-    setScreen(target);
-    closeProject();
-  };
+  const go = useCallback(
+    (target: Screen) => {
+      setScreen(target);
+      closeProject();
+    },
+    [closeProject],
+  );
 
-  const open = (project: Project) => {
+  const open = useCallback((project: Project) => {
     setScreen('repositories');
     setOpenProjectId(project.id);
-  };
+  }, []);
 
   useEffect(() => {
     if (!openOnStart || startedWith.current === openOnStart) return;
     startedWith.current = openOnStart;
     void attempt(() => api.addProject(openOnStart)).then((project) => project && open(project));
-  }, [api, attempt, openOnStart]);
+  }, [api, attempt, open, openOnStart]);
 
-  useAppMenu({
-    screenshot,
-    openProject: open,
-    goToSettings: () => go('settings'),
-    goToRepositories: () => go('repositories'),
-    goToShortcuts: () => go('shortcuts'),
-  });
+  const commands = useMemo<CommandContext>(
+    () => ({
+      api,
+      attempt,
+      openProject: open,
+      goToSettings: () => go('settings'),
+      goToRepositories: () => go('repositories'),
+      goToShortcuts: () => go('shortcuts'),
+      // Not on top of a dialog, whose work it could pull away from under it.
+      togglePalette: () => setPaletteOpen((isOpen) => !isOpen && !document.querySelector('[role="dialog"]')),
+    }),
+    [api, attempt, go, open],
+  );
+  useAppMenu(screenshot, commands);
 
   return (
     <div className="grid h-full grid-cols-[64px_1fr]">
@@ -121,6 +134,8 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
           <span>Balzar · {snapshot.os}</span>
         </footer>
       </div>
+
+      {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
 
       <div className="fixed right-4.5 bottom-4.5 z-[80] flex max-w-[440px] flex-col gap-2">
         <ActivityPanel />

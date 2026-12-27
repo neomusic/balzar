@@ -102,7 +102,18 @@ const ROW_H = 56;
 const PREFETCH_ROWS = 50;
 const NO_COMMITS: Commit[] = [];
 
-export function History({ project, refName, version }: { project: Project; refName?: string; version: number }) {
+export const History = ({
+  project,
+  refName,
+  goTo,
+  version,
+}: {
+  project: Project;
+  refName?: string;
+  /** A commit to select, which may be too far back to be loaded. */
+  goTo?: Commit;
+  version: number;
+}) => {
   const { api, notify, snapshot } = useApp();
   const { overview, setSelectedCommits } = useRepo();
   const openMenu = useContextMenu();
@@ -123,6 +134,18 @@ export function History({ project, refName, version }: { project: Project; refNa
   useEffect(() => {
     if (page && !isSearchingRef.current) setSelection((current) => reconcile(current, page.commits));
   }, [page]);
+
+  const wentTo = useRef<Commit | undefined>(undefined);
+  useEffect(() => {
+    if (!page || !goTo || wentTo.current === goTo) return;
+    // The commit is looked for in the whole list, so an earlier search goes first.
+    if (isSearching) return setCriteria({});
+    wentTo.current = goTo;
+    const index = page.commits.findIndex((c) => c.hash === goTo.hash);
+    if (index >= 0) revealRow(index);
+    else setCriteria({ hash: goTo.hash });
+    setSelection(selectOne(goTo));
+  }, [page, goTo, isSearching, revealRow]);
 
   const list = isSearching ? (search?.commits ?? NO_COMMITS) : (page?.commits ?? NO_COMMITS);
   const selectedCommits = useMemo(() => selectedIn(selection, list), [selection, list]);
@@ -332,4 +355,4 @@ export function History({ project, refName, version }: { project: Project; refNa
       </Pane>
     </Split>
   );
-}
+};

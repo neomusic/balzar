@@ -12,6 +12,7 @@ export interface CommandContext {
   goToSettings: () => void;
   goToRepositories: () => void;
   goToShortcuts: () => void;
+  togglePalette: () => void;
 }
 
 export type AppMenuEntry =
@@ -23,11 +24,7 @@ export type AppMenuEntry =
   | { kind: 'submenu'; label: string; entries: AppMenuEntry[] }
   | { kind: 'dynamic'; id: 'recent-projects' };
 
-/**
- * The window menu bar, as data. Items tagged for a later doc in plans/03 (Merge, Rebase, Stash,
- * Command Palette, Git-operation Undo, Find in History, Open on provider, Apply Patch, terminal
- * integration) are left out until the feature they depend on exists.
- */
+/** The window menu bar, as data. The command palette lists the same entries. */
 export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] => [
   ...(os === 'macos'
     ? [
@@ -130,6 +127,13 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.viewSettings' },
       { kind: 'separator' },
       { kind: 'action', id: 'repo.refresh' },
+      {
+        kind: 'command',
+        id: 'app.palette',
+        label: 'Command Palette…',
+        accelerator: 'CmdOrCtrl+P',
+        run: (ctx) => ctx.togglePalette(),
+      },
       { kind: 'separator' },
       {
         kind: 'command',

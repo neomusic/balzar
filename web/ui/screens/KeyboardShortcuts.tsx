@@ -1,13 +1,7 @@
+import { formatAccelerator } from '../actions/accelerator';
 import { menuHotkeys } from '../actions/appMenu';
 import { PANE_HOTKEYS } from '../actions/hotkeys';
 import { Card, Page, PageHeader, SectionTitle } from '../components';
-
-const SYMBOLS: Record<string, string> = { CmdOrCtrl: '⌘', Shift: '⇧', Alt: '⌥' };
-
-const formatAccelerator = (accelerator: string, os: 'windows' | 'macos' | 'linux'): string => {
-  const parts = accelerator.split('+').map((part) => (os === 'macos' ? (SYMBOLS[part] ?? part) : part === 'CmdOrCtrl' ? 'Ctrl' : part));
-  return os === 'macos' ? parts.join('') : parts.join('+');
-};
 
 const Row = ({ context, keyLabel, description }: { context: string; keyLabel: string; description: string }) => (
   <div className="flex items-center gap-3 border-b border-line/60 py-2 last:border-0">

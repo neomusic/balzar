@@ -21,7 +21,8 @@ import { useApp } from '../context';
 
 export type View =
   | { kind: 'changes' }
-  | { kind: 'history'; ref?: string }
+  /** `commit` is one to select and scroll to. */
+  | { kind: 'history'; ref?: string; commit?: Commit }
   | { kind: 'reflog'; ref: string }
   | { kind: 'stash'; sha: string }
   | { kind: 'edit-history'; from: string }
