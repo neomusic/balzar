@@ -32,6 +32,7 @@ export type RepoDialog =
   | { kind: 'rebase'; onto: string; branch: string }
   | { kind: 'pick'; action: 'cherry-pick' | 'revert'; commits: Commit[]; branch?: string; noCommit?: boolean; conflicts?: string[] }
   | { kind: 'reset'; branch: string; target: string }
+  | { kind: 'force-push' }
   | { kind: 'stash'; paths?: string[] }
   | { kind: 'stash-name'; purpose: 'branch' | 'rename'; stash: Stash }
   | { kind: 'checkout' }

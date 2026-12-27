@@ -8,7 +8,7 @@ import { atLeast, parseGitVersion } from './capabilities';
 import { compare, compareCommits } from './compare';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
-import { fetchArgs, pullArgs, pushArgs } from './commands';
+import { fetchArgs, pullArgs } from './commands';
 import {
   absoluteGitDir,
   branchesContaining,
@@ -37,6 +37,7 @@ import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { previewRebase, rebaseArgs } from './rebase';
 import { readReflog } from './reflog';
+import { defaultRemote, previewForcePush, pushArgs, pushTarget } from './remotes';
 import { parseOperation } from './repoState';
 import { previewReset } from './reset';
 import { verifyCommit } from './revisions';
@@ -86,7 +87,8 @@ export const createService = (store: Store): BalzarApi => {
   const networkCtx = async (projectId: string): Promise<GitContext> => {
     const project = store.project(projectId);
     const ctx = repoCtx(projectId);
-    const remoteUrl = (await git(ctx, ['remote', 'get-url', 'origin'], { allowFailure: true })).trim();
+    const remote = await defaultRemote(ctx);
+    const remoteUrl = remote ? (await git(ctx, ['remote', 'get-url', remote], { allowFailure: true })).trim() : '';
     const account = project.accountId ? store.account(project.accountId) : accountForUrl(store.accounts, remoteUrl);
     return { ...ctx, env: await authEnv(identityFor(project), account) };
   };
@@ -144,6 +146,14 @@ export const createService = (store: Store): BalzarApi => {
   const applyToWorkingCopy = async (projectId: string, args: readonly string[]): Promise<OperationOutcome> => {
     await assertIdle(await gitDirFor(projectId));
     return applyWithoutCommitting(repoCtx(projectId), args);
+  };
+
+  const push = async (projectId: string, lease?: string): Promise<string> => {
+    const ctx = await networkCtx(projectId);
+    const branch = (await git(ctx, ['symbolic-ref', '--short', 'HEAD'])).trim();
+    const output: string[] = [];
+    for (const args of pushArgs(store.settings.git, branch, await pushTarget(ctx, branch), lease)) output.push(await gitNetwork(ctx, args));
+    return output.join('\n');
   };
 
   const supportsUpdateRefs = async () => atLeast(await gitVersion(), 2, 38);
@@ -427,14 +437,11 @@ export const createService = (store: Store): BalzarApi => {
       return recorded(projectId, 'Pull', 'keep', () => runStateful(ctx, gitDir, args, () => gitNetworkRaw(ctx, args)));
     },
 
-    push: async (projectId) => {
-      const ctx = await networkCtx(projectId);
-      const branch = (await git(ctx, ['symbolic-ref', '--short', 'HEAD'])).trim();
-      const upstream = (await git(ctx, ['rev-parse', '--abbrev-ref', '@{upstream}'], { allowFailure: true })).trim();
-      const output: string[] = [];
-      for (const args of pushArgs(store.settings.git, branch, Boolean(upstream))) output.push(await gitNetwork(ctx, args));
-      return output.join('\n');
-    },
+    push: (projectId) => push(projectId),
+
+    previewForcePush: (projectId) => previewForcePush(repoCtx(projectId)),
+
+    forcePush: (projectId, lease) => push(projectId, lease),
 
     stashSave: async (projectId, options) => {
       await recorded(projectId, 'Stash changes', 'keep', () => git(repoCtx(projectId), stashSaveArgs(options)));
@@ -500,8 +507,9 @@ export const createService = (store: Store): BalzarApi => {
     },
 
     testConnection: async (projectId) => {
-      await gitNetwork(await networkCtx(projectId), ['ls-remote', '--heads', 'origin']);
-      return 'Connection to origin succeeded';
+      const remote = (await defaultRemote(repoCtx(projectId))) ?? 'origin';
+      await gitNetwork(await networkCtx(projectId), ['ls-remote', '--heads', remote]);
+      return `Connection to ${remote} succeeded`;
     },
 
     continueOperation: async (projectId, message) => {

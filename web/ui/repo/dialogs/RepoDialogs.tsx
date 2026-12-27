@@ -1,6 +1,7 @@
 import { useRepo } from '../RepoProvider';
 import { CheckoutDialog } from './CheckoutDialog';
 import { CreateBranchDialog } from './CreateBranchDialog';
+import { ForcePushDialog } from './ForcePushDialog';
 import { MergeDialog } from './MergeDialog';
 import { PickDialog } from './PickDialog';
 import { RebaseDialog } from './RebaseDialog';
@@ -33,6 +34,8 @@ export const RepoDialogs = () => {
       );
     case 'reset':
       return <ResetDialog branch={dialog.branch} target={dialog.target} onClose={close} />;
+    case 'force-push':
+      return <ForcePushDialog onClose={close} />;
     case 'stash':
       return <StashDialog paths={dialog.paths} onClose={close} />;
     case 'stash-name':

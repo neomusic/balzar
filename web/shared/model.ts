@@ -345,6 +345,16 @@ export interface StashOptions {
   paths?: string[];
 }
 
+export interface ForcePushPreview {
+  branch: string;
+  remote: string;
+  remoteBranch: string;
+  /** Where the remote branch was at the last fetch. */
+  lease: string;
+  /** Commits only the remote has. */
+  overwritten: Commit[];
+}
+
 export interface CompareRequest {
   from: string;
   /** Null for the working copy. */

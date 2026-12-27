@@ -11,6 +11,7 @@ import type {
   ConflictSide,
   DirtyStrategy,
   GitVersion,
+  ForcePushPreview,
   HistoryPage,
   HistoryQuery,
   Identity,
@@ -104,6 +105,9 @@ export interface BalzarApi {
   /** A pull runs a merge or rebase under the hood, so it can stop on conflicts like any other operation. */
   pull(projectId: string): Promise<OperationOutcome>;
   push(projectId: string): Promise<string>;
+  previewForcePush(projectId: string): Promise<ForcePushPreview>;
+  /** Replaces the upstream, provided it is still at `lease`. */
+  forcePush(projectId: string, lease: string): Promise<string>;
   stashSave(projectId: string, options: StashOptions): Promise<void>;
   /** Resolves to the files in conflict; the stash is then kept whatever `drop` says. */
   stashApply(projectId: string, sha: string, drop: boolean): Promise<string[]>;

@@ -40,6 +40,8 @@ export const Toolbar = ({ onBack }: { onBack: () => void }) => {
   const { project, overview, repoIdentity, identity, network, operate, setView, setDialog } = useRepo();
 
   const status = overview?.status;
+  // An ordinary push would only be refused, so the dialog explains the way out instead.
+  const diverged = !!status?.ahead && !!status.behind;
   const inheritedAuthor = describeRepoIdentity(repoIdentity);
 
   return (
@@ -68,7 +70,7 @@ export const Toolbar = ({ onBack }: { onBack: () => void }) => {
         count={status?.ahead}
         disabled={busy || !status?.branch}
         title={status && !status.branch ? 'Checkout a branch first' : undefined}
-        onClick={() => network('Push', () => api.push(project.id))}
+        onClick={() => (diverged ? setDialog({ kind: 'force-push' }) : network('Push', () => api.push(project.id)))}
       />
       <ToolbarButton
         icon="branch"

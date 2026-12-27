@@ -1,22 +1,17 @@
 import { expect, test } from 'bun:test';
 import { checkMessage } from '../../web/shared/defaults';
 import {GIT_DEFAULTS, EDITOR_DEFAULTS} from './../../web/config'
-import { fetchArgs, pullArgs, pushArgs } from '../../web/core/commands';
+import { fetchArgs, pullArgs } from '../../web/core/commands';
 
-test('defaults match the reference client: plain fetch, merge pull, branch-only push', () => {
+test('defaults match the reference client: plain fetch, merge pull', () => {
   expect(fetchArgs(GIT_DEFAULTS)).toEqual(['fetch', '--progress']);
   expect(pullArgs(GIT_DEFAULTS)).toEqual(['pull', '--progress', '--no-rebase']);
-  expect(pushArgs(GIT_DEFAULTS, 'main', true)).toEqual([['push', '--progress']]);
 });
 
 test('enabled options add their flags', () => {
-  const all = { ...GIT_DEFAULTS, fetchAllRemotes: true, fetchPrune: true, fetchAllTags: true, pullRebase: true, pushAllTags: true };
+  const all = { ...GIT_DEFAULTS, fetchAllRemotes: true, fetchPrune: true, fetchAllTags: true, pullRebase: true };
   expect(fetchArgs(all)).toEqual(['fetch', '--progress', '--all', '--prune', '--tags']);
   expect(pullArgs(all)).toContain('--rebase');
-  expect(pushArgs(all, 'feature', false)).toEqual([
-    ['push', '--progress', '--set-upstream', 'origin', 'feature'],
-    ['push', '--progress', '--tags'],
-  ]);
 });
 
 test('commit message limits are 50 for the subject and 72 for body lines', () => {

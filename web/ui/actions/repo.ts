@@ -142,7 +142,11 @@ export const repoActions: readonly Action<'repo'>[] = [
     accelerator: 'CmdOrCtrl+Shift+P',
     label: () => 'Push',
     available: (_target, facts) => !!facts.overview.status.branch || 'Checkout a branch first',
-    run: (_target, ctx) => ctx.repo.network('Push', () => ctx.api.push(ctx.facts.project.id)),
+    run: (_target, ctx) => {
+      const { ahead, behind } = ctx.facts.overview.status;
+      if (ahead && behind) ctx.repo.setDialog({ kind: 'force-push' });
+      else void ctx.repo.network('Push', () => ctx.api.push(ctx.facts.project.id));
+    },
   },
   {
     id: 'repo.checkout',
