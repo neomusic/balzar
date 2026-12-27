@@ -34,6 +34,8 @@ import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { previewRebase, rebaseArgs } from './rebase';
 import { parseOperation } from './repoState';
+import { previewReset } from './reset';
+import { verifyCommit } from './revisions';
 import { Store } from './store';
 import { previewSwitch, switchTo } from './switch';
 
@@ -352,6 +354,19 @@ export const createService = (store: Store): BalzarApi => {
     revert: async (projectId, hashes, options) => {
       const args = revertArgs((await applicationOrder(repoCtx(projectId), hashes)).reverse(), options);
       return options.noCommit ? applyToWorkingCopy(projectId, args) : startOperation(projectId, args);
+    },
+
+    previewReset: (projectId, branch, target) => previewReset(repoCtx(projectId), branch, target),
+
+    reset: async (projectId, target, mode) => {
+      const ctx = repoCtx(projectId);
+      await assertIdle(await gitDirFor(projectId));
+      await git(ctx, ['reset', `--${mode}`, await verifyCommit(ctx, target)]);
+    },
+
+    moveBranch: async (projectId, branch, target) => {
+      const ctx = repoCtx(projectId);
+      await git(ctx, ['branch', '--force', branch, await verifyCommit(ctx, target)]);
     },
 
     createBranch: async (projectId, name, checkout) => {

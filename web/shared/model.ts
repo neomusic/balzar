@@ -233,6 +233,22 @@ export interface PickOptions {
 /** `needs-checkout`: picking onto a branch that is not checked out hit conflicts, and nothing was changed. */
 export type CherryPickResult = OperationOutcome | { kind: 'needs-checkout'; conflicts: string[] };
 
+/** `keep` is a hard reset that refuses to overwrite uncommitted changes. */
+export type ResetMode = 'soft' | 'mixed' | 'keep' | 'hard';
+
+export interface ResetPreview {
+  target: string;
+  relation: 'back' | 'forward' | 'same';
+  /** Commits that leave the branch, newest first. */
+  removed: Commit[];
+  /** How many of those no other branch, tag or remote reaches. */
+  orphaned: number;
+  /** How many of those are already on a remote. */
+  published: number;
+  /** Commits the branch gains. */
+  ahead: number;
+}
+
 export interface GitVersion {
   major: number;
   minor: number;

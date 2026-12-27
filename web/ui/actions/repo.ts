@@ -119,6 +119,16 @@ export const repoActions: readonly Action<'repo'>[] = [
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: '', branch: ctx.facts.currentBranch! }),
   },
   {
+    id: 'repo.reset',
+    target: 'repo',
+    group: 'integrate',
+    startsOperation: true,
+    opensDialog: true,
+    label: () => 'Reset',
+    available: onBranch,
+    run: (_target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: ctx.facts.currentBranch!, target: '' }),
+  },
+  {
     id: 'repo.createBranch',
     target: 'repo',
     group: 'branch',

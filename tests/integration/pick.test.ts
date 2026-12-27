@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { absoluteGitDir, git, gitRaw, type GitContext } from '../../web/core/git';
 import { runStateful } from '../../web/core/operations';
 import { applicationOrder, applyWithoutCommitting, cherryPickArgs, cherryPickOnto, missingFrom, revertArgs } from '../../web/core/pick';
+import { previewReset } from '../../web/core/reset';
 import type { PickOptions } from '../../web/shared/model';
 import { makeRepo } from './harness';
 
@@ -139,5 +140,21 @@ describe('revert', () => {
       operation: { kind: 'revert' },
       conflicts: ['f.txt'],
     });
+  });
+});
+
+describe('previewReset', () => {
+  test('tells what leaves the branch and what nothing else would reach', async () => {
+    await git(ctx, ['checkout', '-q', 'topic']);
+    await git(ctx, ['tag', 'keep', sha['two']!]);
+    const preview = await previewReset(ctx, 'topic', sha['base']!);
+    expect(preview.removed.map((c) => c.subject)).toEqual(['clash', 'two', 'one']);
+    expect(preview).toMatchObject({ relation: 'back', orphaned: 1, published: 0, target: sha['base']! });
+  });
+
+  test('recognises moving forward and staying put', async () => {
+    await git(ctx, ['branch', 'behind', sha['base']!]);
+    expect(await previewReset(ctx, 'behind', 'topic')).toMatchObject({ relation: 'forward', ahead: 3, removed: [] });
+    expect(await previewReset(ctx, 'topic', 'topic')).toMatchObject({ relation: 'same' });
   });
 });

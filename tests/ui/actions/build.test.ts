@@ -82,12 +82,12 @@ const run = <K extends Target['kind']>(actions: readonly Action<K>[], target: Ta
 describe('branch menu', () => {
   test('hides Checkout and Delete on the current local branch', () => {
     const spec = run(branchActions, branchTarget({ current: true }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.copyName']);
+    expect(idsOf(spec)).toEqual(['branch.reset', 'branch.copyName']);
   });
 
   test('offers Checkout and Delete on another local branch', () => {
     const spec = run(branchActions, branchTarget({ name: 'feature' }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.merge', 'branch.rebase', 'branch.delete', 'branch.copyName']);
+    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.merge', 'branch.rebase', 'branch.reset', 'branch.delete', 'branch.copyName']);
   });
 
   test('hides Delete and relabels Checkout for a remote branch', () => {
@@ -123,6 +123,8 @@ describe('commits menu', () => {
       { id: 'commit.cherryPick' },
       { id: 'commit.apply' },
       { id: 'commit.revert' },
+      { kind: 'separator' },
+      { id: 'commit.reset', label: 'Reset main to here…' },
       { kind: 'separator' },
       { kind: 'submenu', label: 'Copy' },
     ]);

@@ -4,6 +4,7 @@ import { CreateBranchDialog } from './CreateBranchDialog';
 import { MergeDialog } from './MergeDialog';
 import { PickDialog } from './PickDialog';
 import { RebaseDialog } from './RebaseDialog';
+import { ResetDialog } from './ResetDialog';
 import { SwitchDialog } from './SwitchDialog';
 
 export const RepoDialogs = () => {
@@ -28,6 +29,8 @@ export const RepoDialogs = () => {
           onClose={close}
         />
       );
+    case 'reset':
+      return <ResetDialog branch={dialog.branch} target={dialog.target} onClose={close} />;
     case 'checkout':
       return <CheckoutDialog onClose={close} />;
     case 'create-branch':

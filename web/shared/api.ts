@@ -23,6 +23,8 @@ import type {
   RemoteRepository,
   RepoIdentity,
   RepoOverview,
+  ResetMode,
+  ResetPreview,
   Settings,
   Snapshot,
   SwitchPreview,
@@ -80,6 +82,11 @@ export interface BalzarApi {
   /** Onto a branch that is not checked out, without touching the working copy. */
   cherryPickOnto(projectId: string, branch: string, hashes: string[], options: PickOptions): Promise<CherryPickResult>;
   revert(projectId: string, hashes: string[], options: PickOptions): Promise<OperationOutcome>;
+  previewReset(projectId: string, branch: string, target: string): Promise<ResetPreview>;
+  /** Resets the current branch. */
+  reset(projectId: string, target: string, mode: ResetMode): Promise<void>;
+  /** Points a branch that is not checked out at another commit. */
+  moveBranch(projectId: string, branch: string, target: string): Promise<void>;
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;

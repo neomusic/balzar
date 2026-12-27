@@ -45,6 +45,16 @@ export const branchActions: readonly Action<'branch'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.branch.name, branch: ctx.facts.currentBranch! }),
   },
   {
+    id: 'branch.reset',
+    target: 'branch',
+    group: 'manage',
+    startsOperation: true,
+    opensDialog: true,
+    label: () => 'Reset',
+    visible: (target) => !target.branch.remote,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: target.branch.name, target: '' }),
+  },
+  {
     id: 'branch.delete',
     target: 'branch',
     group: 'manage',

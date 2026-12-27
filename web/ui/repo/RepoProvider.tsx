@@ -24,6 +24,7 @@ export type RepoDialog =
   | { kind: 'merge'; source: string; into: string }
   | { kind: 'rebase'; onto: string; branch: string }
   | { kind: 'pick'; action: 'cherry-pick' | 'revert'; commits: Commit[]; branch?: string; noCommit?: boolean; conflicts?: string[] }
+  | { kind: 'reset'; branch: string; target: string }
   | { kind: 'checkout' }
   | { kind: 'create-branch'; checkout: boolean };
 

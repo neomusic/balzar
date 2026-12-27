@@ -4,19 +4,10 @@ import { describeTarget } from '../../../shared/switchTarget';
 import { Button, Field, Modal, inputClass } from '../../components';
 import { useApp } from '../../context';
 import { useRepo, type RepoDialog } from '../RepoProvider';
+import { Choice } from './Choice';
 import { CommitList } from './CommitList';
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
-
-const Choice = ({ checked, onSelect, label, hint }: { checked: boolean; onSelect: () => void; label: string; hint: string }) => (
-  <label className="flex cursor-pointer items-start gap-2.5">
-    <input type="radio" name="dirty-strategy" className="mt-[3px] accent-accent" checked={checked} onChange={onSelect} />
-    <span>
-      {label}
-      <span className="block text-[11.5px] text-faint">{hint}</span>
-    </span>
-  </label>
-);
 
 export const SwitchDialog = ({
   target,
@@ -74,6 +65,7 @@ export const SwitchDialog = ({
                 : `You have uncommitted changes in ${plural(overview?.status.changes.length ?? 0, 'file')}.`}
             </p>
             <Choice
+              name="dirty-strategy"
               checked={strategy === 'stash'}
               onSelect={() => setStrategy('stash')}
               label="Stash them and switch"
@@ -81,6 +73,7 @@ export const SwitchDialog = ({
             />
             {!blocked && (
               <Choice
+                name="dirty-strategy"
                 checked={strategy === 'bring'}
                 onSelect={() => setStrategy('bring')}
                 label="Bring them along"

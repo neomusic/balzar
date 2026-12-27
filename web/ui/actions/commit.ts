@@ -92,6 +92,17 @@ export const commitActions: readonly Action<'commits'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'pick', action: 'revert', commits: target.commits }),
   },
   {
+    id: 'commit.reset',
+    target: 'commits',
+    group: 'reset',
+    startsOperation: true,
+    opensDialog: true,
+    label: (_target, facts) => `Reset ${facts.currentBranch ?? 'the current branch'} to here`,
+    visible: (target) => target.commits.length === 1,
+    available: onBranch,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: ctx.facts.currentBranch!, target: target.commits[0]!.shortHash }),
+  },
+  {
     id: 'commit.copy',
     target: 'commits',
     group: 'copy',
