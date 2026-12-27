@@ -2,6 +2,7 @@ import type { Remote } from '../../shared/model';
 import { copyText } from '../components';
 import { onBranch } from './build';
 import type { Action } from './types';
+import { createRequest, openBranch } from './web';
 
 /** `feature/x` for `origin/feature/x`. */
 const localNameOf = (name: string, remotes: readonly Remote[]): string => {
@@ -74,6 +75,8 @@ export const branchActions: readonly Action<'branch'>[] = [
     visible: (target, facts) => !target.branch.remote && facts.overview.remotes.length > 0,
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'push', branch: target.branch }),
   },
+  createRequest,
+  openBranch,
   {
     id: 'branch.compare',
     target: 'branch',

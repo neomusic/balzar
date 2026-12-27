@@ -4,6 +4,7 @@ import { branchActions } from './branch';
 import { onBranch } from './build';
 import { commitActions } from './commit';
 import { savePatch } from './patch';
+import { openRepository } from './web';
 import type { Action, RepoFacts, TargetOf } from './types';
 
 const unstagedOf = (changes: readonly FileChange[]) => changes.filter((c) => c.worktree !== 'unmodified' && !c.conflict);
@@ -25,6 +26,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   currentBranch: null,
   operation: null,
   dirty: false,
+  accounts: [],
   selection: [],
   os: 'macos',
 };
@@ -58,7 +60,12 @@ const onCurrentBranch = (id: string, label: string): Action<'repo'> => {
     group: 'branch',
     opensDialog: action.opensDialog,
     label: () => label,
-    available: onBranch,
+    available: (_target, facts) => {
+      const branch = facts.overview.branches.find((b) => b.current);
+      if (!facts.currentBranch || !branch) return 'Checkout a branch first';
+      if (action.visible?.({ kind: 'branch', branch }, facts) === false) return 'No remote this can be done on';
+      return action.available?.({ kind: 'branch', branch }, facts) ?? true;
+    },
     run: (_target, ctx) => {
       const branch = ctx.facts.overview.branches.find((b) => b.current);
       if (branch) void action.run?.({ kind: 'branch', branch }, ctx);
@@ -233,6 +240,7 @@ export const repoActions: readonly Action<'repo'>[] = [
   onCurrentBranch('branch.push', 'Push To'),
   onCurrentBranch('branch.rename', 'Rename Current Branch'),
   onCurrentBranch('branch.upstream', 'Set Upstream'),
+  onCurrentBranch('branch.createRequest', 'Create Pull Request'),
   {
     id: 'repo.createBranch',
     target: 'repo',
@@ -297,6 +305,7 @@ export const repoActions: readonly Action<'repo'>[] = [
       await ctx.repo.act(() => ctx.api.discard(ctx.facts.project.id, paths), 'Changes discarded');
     },
   },
+  openRepository,
   {
     id: 'repo.reveal',
     target: 'repo',

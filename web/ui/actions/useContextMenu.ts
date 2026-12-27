@@ -24,6 +24,7 @@ export const useActionContext = (): ActionContext | null => {
         operation: repo.overview.operation,
         conflict: repo.conflict,
         dirty: repo.overview.status.changes.length > 0,
+        accounts: snapshot.accounts,
         selection: repo.selectedCommits,
         os: snapshot.os,
       },

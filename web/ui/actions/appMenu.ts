@@ -159,6 +159,8 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.savePatch' },
       { kind: 'action', id: 'repo.applyPatch' },
       { kind: 'action', id: 'repo.viewReflog' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.openWeb' },
     ],
   },
   {
@@ -175,6 +177,7 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.reset' },
       { kind: 'separator' },
       { kind: 'action', id: 'repo.compare' },
+      { kind: 'action', id: 'repo.branch.createRequest' },
     ],
   },
   {

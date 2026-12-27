@@ -3,6 +3,7 @@ import { copyText } from '../components';
 import { onBranch } from './build';
 import { savePatch } from './patch';
 import type { Action, Availability, RepoFacts, TargetOf } from './types';
+import { openCommit } from './web';
 
 const copyAction = (id: string, label: string, value: (commit: Commit) => string): Action<'commits'> => ({
   id,
@@ -209,6 +210,7 @@ export const commitActions: readonly Action<'commits'>[] = [
       if (copied) ctx.notify('success', 'Copied patch');
     },
   },
+  openCommit,
   {
     id: 'commit.copy',
     target: 'commits',

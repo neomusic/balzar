@@ -1,6 +1,7 @@
 import { copyText } from '../components';
 import { confirmAction } from '../confirm';
 import type { Action } from './types';
+import { openCommitFile } from './web';
 
 /** A file as a commit left it. */
 export const commitFileActions: readonly Action<'commit-file'>[] = [
@@ -45,6 +46,7 @@ export const commitFileActions: readonly Action<'commit-file'>[] = [
       if (done) ctx.repo.setView({ kind: 'changes' });
     },
   },
+  openCommitFile,
   {
     id: 'commitFile.copyPath',
     target: 'commit-file',

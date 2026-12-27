@@ -1,5 +1,6 @@
 import type { BalzarApi } from '../../shared/api';
 import type {
+  Account,
   Branch,
   Commit,
   ConflictContext,
@@ -42,6 +43,7 @@ export interface RepoFacts {
   /** How the two sides of the open conflicts are called; absent when there are none. */
   conflict?: ConflictContext | null;
   dirty: boolean;
+  accounts: readonly Account[];
   /** Commits selected in History. */
   selection: readonly Commit[];
   os: 'windows' | 'macos' | 'linux';
