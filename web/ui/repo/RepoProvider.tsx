@@ -3,6 +3,7 @@ import { GitError } from '../../core/errors';
 import { native } from '../../core/native';
 import { windowTitle } from '../../core/windowTitle';
 import type {
+  Branch,
   Commit,
   ConflictContext,
   DirtyStrategy,
@@ -36,7 +37,11 @@ export type RepoDialog =
   | { kind: 'stash'; paths?: string[] }
   | { kind: 'stash-name'; purpose: 'branch' | 'rename'; stash: Stash }
   | { kind: 'checkout' }
-  | { kind: 'create-branch'; checkout: boolean };
+  | { kind: 'create-branch'; checkout: boolean; start?: string; name?: string }
+  | { kind: 'rename-branch'; branch: Branch }
+  | { kind: 'upstream'; branch: Branch }
+  | { kind: 'delete-branch'; branch: Branch }
+  | { kind: 'create-tag'; target: string };
 
 export interface RepoController {
   project: Project;

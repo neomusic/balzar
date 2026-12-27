@@ -9,6 +9,7 @@ import type {
   ConflictContext,
   ConflictKind,
   ConflictSide,
+  DeleteBranchPreview,
   DirtyStrategy,
   ForcePushPreview,
   GitVersion,
@@ -19,12 +20,15 @@ import type {
   LineSelection,
   MergeOptions,
   MergePreview,
+  NewBranch,
+  NewTag,
   OnePasswordStatus,
   OperationOutcome,
   PickOptions,
   Project,
   RebaseOptions,
   RebasePreview,
+  RefKind,
   ReflogEntry,
   RemoteDraft,
   RemoteRepository,
@@ -103,8 +107,20 @@ export interface BalzarApi {
   reflog(projectId: string, ref: string): Promise<ReflogEntry[]>;
   /** Undoes the latest action made in Balzar and returns what it was. */
   undo(projectId: string): Promise<string>;
-  createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
+  /** Why a new branch or tag cannot have this name; null when it can. */
+  refNameProblem(projectId: string, kind: RefKind, name: string): Promise<string | null>;
+  createBranch(projectId: string, branch: NewBranch): Promise<void>;
+  renameBranch(projectId: string, from: string, to: string): Promise<void>;
+  setUpstream(projectId: string, branch: string, upstream: string | null): Promise<void>;
+  previewDeleteBranch(projectId: string, name: string, remote: boolean): Promise<DeleteBranchPreview>;
+  /** Whether or not it is merged. */
   deleteBranch(projectId: string, name: string): Promise<void>;
+  /** `name` includes the remote, as in `origin/feature`. */
+  deleteRemoteBranch(projectId: string, name: string): Promise<void>;
+  createTag(projectId: string, tag: NewTag): Promise<void>;
+  deleteTag(projectId: string, name: string): Promise<void>;
+  pushTag(projectId: string, remote: string, name: string): Promise<void>;
+  deleteRemoteTag(projectId: string, remote: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;
   /** A pull runs a merge or rebase under the hood, so it can stop on conflicts like any other operation. */
   pull(projectId: string): Promise<OperationOutcome>;

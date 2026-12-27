@@ -34,7 +34,7 @@ export const SwitchDialog = ({
     const name = rescueBranch.trim();
     if (name) {
       const created = await act(async () => {
-        await api.createBranch(project.id, name, false);
+        await api.createBranch(project.id, { name, checkout: false });
         return true;
       }, `Created ${name}`);
       if (!created) return;

@@ -84,7 +84,15 @@ const run = <K extends Target['kind']>(actions: readonly Action<K>[], target: Ta
 describe('branch menu', () => {
   test('hides Checkout and Delete on the current local branch', () => {
     const spec = run(branchActions, branchTarget({ current: true }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.reflog', 'branch.reset', 'branch.copyName']);
+    expect(idsOf(spec)).toEqual([
+      'branch.reflog',
+      'branch.createBranch',
+      'branch.createTag',
+      'branch.rename',
+      'branch.upstream',
+      'branch.reset',
+      'branch.copyName',
+    ]);
   });
 
   test('offers Checkout and Delete on another local branch', () => {
@@ -95,6 +103,10 @@ describe('branch menu', () => {
       'branch.rebase',
       'branch.compare',
       'branch.reflog',
+      'branch.createBranch',
+      'branch.createTag',
+      'branch.rename',
+      'branch.upstream',
       'branch.reset',
       'branch.delete',
       'branch.copyName',
@@ -109,6 +121,9 @@ describe('branch menu', () => {
       'branch.merge',
       'branch.rebase',
       'branch.compare',
+      'branch.createBranch',
+      'branch.createTag',
+      'branch.delete',
       'branch.copyName',
     ]);
     const checkout = spec.find((item) => item.kind === 'item' && item.id === 'branch.checkout');
@@ -143,6 +158,9 @@ describe('commits menu', () => {
       { id: 'commit.revert' },
       { kind: 'separator' },
       { id: 'commit.reset', label: 'Reset main to here…' },
+      { kind: 'separator' },
+      { id: 'commit.createBranch' },
+      { id: 'commit.createTag' },
       { kind: 'separator' },
       { id: 'commit.compareWorkingCopy' },
       { kind: 'separator' },

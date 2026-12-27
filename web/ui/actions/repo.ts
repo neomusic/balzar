@@ -1,5 +1,6 @@
 import type { FileChange } from '../../shared/model';
 import { confirmAction } from '../confirm';
+import { branchActions } from './branch';
 import { onBranch } from './build';
 import { commitActions } from './commit';
 import type { Action, RepoFacts, TargetOf } from './types';
@@ -44,6 +45,23 @@ const onSelection = (id: string, label: string): Action<'repo'> => {
       return action.available?.(targetOf(facts), facts) ?? true;
     },
     run: (_target, ctx) => action.run?.(targetOf(ctx.facts), ctx),
+  };
+};
+
+/** A branch action for the menu bar, run on the current branch. */
+const onCurrentBranch = (id: string, label: string): Action<'repo'> => {
+  const action = branchActions.find((a) => a.id === id)!;
+  return {
+    id: `repo.${id}`,
+    target: 'repo',
+    group: 'branch',
+    opensDialog: action.opensDialog,
+    label: () => label,
+    available: onBranch,
+    run: (_target, ctx) => {
+      const branch = ctx.facts.overview.branches.find((b) => b.current);
+      if (branch) void action.run?.({ kind: 'branch', branch }, ctx);
+    },
   };
 };
 
@@ -190,6 +208,8 @@ export const repoActions: readonly Action<'repo'>[] = [
     available: onBranch,
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: ctx.facts.currentBranch!, target: '' }),
   },
+  onCurrentBranch('branch.rename', 'Rename Current Branch'),
+  onCurrentBranch('branch.upstream', 'Set Upstream'),
   {
     id: 'repo.createBranch',
     target: 'repo',

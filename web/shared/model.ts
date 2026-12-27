@@ -307,6 +307,31 @@ export interface Branch {
   lastCommit: string;
 }
 
+export type RefKind = 'branch' | 'tag';
+
+export interface NewBranch {
+  name: string;
+  /** HEAD when missing. */
+  start?: string;
+  checkout: boolean;
+}
+
+export interface NewTag {
+  name: string;
+  target: string;
+  /** Empty for a lightweight tag. */
+  message: string;
+}
+
+export interface DeleteBranchPreview {
+  /** The remote branch it tracks, if that still exists. */
+  upstream: string | null;
+  /** Commits no other branch or tag has. */
+  lost: Commit[];
+  /** The same, were the upstream deleted too. */
+  lostWithUpstream: Commit[];
+}
+
 export interface Remote {
   name: string;
   /** URL Git dials, after any `url.<base>.insteadOf` rewriting. */

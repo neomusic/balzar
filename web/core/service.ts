@@ -38,6 +38,20 @@ import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { previewRebase, rebaseArgs } from './rebase';
 import { readReflog } from './reflog';
+import {
+  createBranch,
+  createTag,
+  deleteBranch,
+  deleteRemoteBranchArgs,
+  deleteRemoteTagArgs,
+  deleteTag,
+  nameProblem,
+  previewDeleteBranch,
+  pushTagArgs,
+  renameBranch,
+  setUpstream,
+  splitRemoteBranch,
+} from './refs';
 import { defaultRemote, previewForcePush, pushArgs, pushTarget } from './remotes';
 import { parseOperation } from './repoState';
 import { previewReset } from './reset';
@@ -85,10 +99,10 @@ export const createService = (store: Store): BalzarApi => {
     ...(account ? gitCredentialEnv(account, await store.token(account.id)) : {}),
   });
 
-  const networkCtx = async (projectId: string): Promise<GitContext> => {
+  const networkCtx = async (projectId: string, chosen?: string): Promise<GitContext> => {
     const project = store.project(projectId);
     const ctx = repoCtx(projectId);
-    const remote = await defaultRemote(ctx);
+    const remote = chosen ?? (await defaultRemote(ctx));
     const remoteUrl = remote ? (await git(ctx, ['remote', 'get-url', remote], { allowFailure: true })).trim() : '';
     const account = project.accountId ? store.account(project.accountId) : accountForUrl(store.accounts, remoteUrl);
     return { ...ctx, env: await authEnv(identityFor(project), account) };
@@ -428,13 +442,35 @@ export const createService = (store: Store): BalzarApi => {
       await recorded(projectId, `Reset ${branch}`, 'keep', () => git(ctx, ['branch', '--force', branch, sha]));
     },
 
-    createBranch: async (projectId, name, checkout) => {
-      const args = checkout ? ['checkout', '-b', name] : ['branch', name];
-      await recorded(projectId, `Create branch ${name}`, 'switch', () => git(repoCtx(projectId), args));
+    refNameProblem: (projectId, kind, name) => nameProblem(repoCtx(projectId), kind, name),
+
+    createBranch: (projectId, branch) =>
+      recorded(projectId, `Create branch ${branch.name}`, 'switch', () => createBranch(repoCtx(projectId), branch)),
+
+    renameBranch: (projectId, from, to) => renameBranch(repoCtx(projectId), from, to),
+
+    setUpstream: (projectId, branch, upstream) => setUpstream(repoCtx(projectId), branch, upstream),
+
+    previewDeleteBranch: (projectId, name, remote) => previewDeleteBranch(repoCtx(projectId), name, remote),
+
+    deleteBranch: (projectId, name) => recorded(projectId, `Delete branch ${name}`, 'keep', () => deleteBranch(repoCtx(projectId), name)),
+
+    deleteRemoteBranch: async (projectId, name) => {
+      const { remote, branch } = await splitRemoteBranch(repoCtx(projectId), name);
+      const ctx = await networkCtx(projectId, remote);
+      await gitNetwork(ctx, await deleteRemoteBranchArgs(ctx, remote, branch));
     },
 
-    deleteBranch: async (projectId, name) => {
-      await recorded(projectId, `Delete branch ${name}`, 'keep', () => git(repoCtx(projectId), ['branch', '-d', name]));
+    createTag: async (projectId, tag) => createTag(await commitCtx(projectId), tag),
+
+    deleteTag: (projectId, name) => deleteTag(repoCtx(projectId), name),
+
+    pushTag: async (projectId, remote, name) => {
+      await gitNetwork(await networkCtx(projectId, remote), pushTagArgs(remote, name));
+    },
+
+    deleteRemoteTag: async (projectId, remote, name) => {
+      await gitNetwork(await networkCtx(projectId, remote), deleteRemoteTagArgs(remote, name));
     },
 
     fetch: async (projectId) => gitNetwork(await networkCtx(projectId), fetchArgs(store.settings.git)),

@@ -103,6 +103,29 @@ export const commitActions: readonly Action<'commits'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: ctx.facts.currentBranch!, target: target.commits[0]!.shortHash }),
   },
   {
+    id: 'commit.createBranch',
+    target: 'commits',
+    group: 'create',
+    opensDialog: true,
+    label: () => 'Create branch here',
+    visible: (target) => target.commits.length === 1,
+    run: (target, ctx) =>
+      ctx.repo.setDialog({
+        kind: 'create-branch',
+        checkout: ctx.settings.git.createBranchCheckout,
+        start: target.commits[0]!.shortHash,
+      }),
+  },
+  {
+    id: 'commit.createTag',
+    target: 'commits',
+    group: 'create',
+    opensDialog: true,
+    label: () => 'Create tag here',
+    visible: (target) => target.commits.length === 1,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'create-tag', target: target.commits[0]!.shortHash }),
+  },
+  {
     id: 'commit.compareWorkingCopy',
     target: 'commits',
     group: 'compare',

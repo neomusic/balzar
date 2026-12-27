@@ -1,6 +1,10 @@
 import { useRepo } from '../RepoProvider';
 import { CheckoutDialog } from './CheckoutDialog';
 import { CreateBranchDialog } from './CreateBranchDialog';
+import { CreateTagDialog } from './CreateTagDialog';
+import { DeleteBranchDialog } from './DeleteBranchDialog';
+import { RenameBranchDialog } from './RenameBranchDialog';
+import { UpstreamDialog } from './UpstreamDialog';
 import { ForcePushDialog } from './ForcePushDialog';
 import { MergeDialog } from './MergeDialog';
 import { PickDialog } from './PickDialog';
@@ -42,8 +46,16 @@ export const RepoDialogs = () => {
       return <StashNameDialog stash={dialog.stash} purpose={dialog.purpose} onClose={close} />;
     case 'checkout':
       return <CheckoutDialog onClose={close} />;
+    case 'rename-branch':
+      return <RenameBranchDialog branch={dialog.branch} onClose={close} />;
+    case 'upstream':
+      return <UpstreamDialog branch={dialog.branch} onClose={close} />;
+    case 'delete-branch':
+      return <DeleteBranchDialog branch={dialog.branch} onClose={close} />;
+    case 'create-tag':
+      return <CreateTagDialog target={dialog.target} onClose={close} />;
     case 'create-branch':
-      return <CreateBranchDialog checkout={dialog.checkout} onClose={close} />;
+      return <CreateBranchDialog checkout={dialog.checkout} start={dialog.start} name={dialog.name} onClose={close} />;
     default:
       return null;
   }

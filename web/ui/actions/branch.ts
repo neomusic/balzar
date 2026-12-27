@@ -1,7 +1,13 @@
+import type { Remote } from '../../shared/model';
 import { copyText } from '../components';
-import { confirmAction } from '../confirm';
 import { onBranch } from './build';
 import type { Action } from './types';
+
+/** `feature/x` for `origin/feature/x`. */
+const localNameOf = (name: string, remotes: readonly Remote[]): string => {
+  const remote = remotes.find((r) => name.startsWith(`${r.name}/`));
+  return remote ? name.slice(remote.name.length + 1) : name;
+};
 
 export const branchActions: readonly Action<'branch'>[] = [
   {
@@ -47,7 +53,7 @@ export const branchActions: readonly Action<'branch'>[] = [
   {
     id: 'branch.compare',
     target: 'branch',
-    group: 'manage',
+    group: 'inspect',
     label: (_target, facts) => `Compare with ${facts.currentBranch ?? 'HEAD'}`,
     visible: (target) => !target.branch.current,
     run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: ctx.facts.currentBranch ?? 'HEAD', to: target.branch.name }),
@@ -55,10 +61,50 @@ export const branchActions: readonly Action<'branch'>[] = [
   {
     id: 'branch.reflog',
     target: 'branch',
-    group: 'manage',
+    group: 'inspect',
     label: () => 'Show reflog',
     visible: (target) => !target.branch.remote,
     run: (target, ctx) => ctx.repo.setView({ kind: 'reflog', ref: target.branch.name }),
+  },
+  {
+    id: 'branch.createBranch',
+    target: 'branch',
+    group: 'create',
+    opensDialog: true,
+    label: () => 'Create branch from this',
+    run: ({ branch }, ctx) =>
+      ctx.repo.setDialog({
+        kind: 'create-branch',
+        checkout: ctx.settings.git.createBranchCheckout,
+        start: branch.name,
+        name: branch.remote ? localNameOf(branch.name, ctx.facts.overview.remotes) : undefined,
+      }),
+  },
+  {
+    id: 'branch.createTag',
+    target: 'branch',
+    group: 'create',
+    opensDialog: true,
+    label: () => 'Create tag here',
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'create-tag', target: target.branch.name }),
+  },
+  {
+    id: 'branch.rename',
+    target: 'branch',
+    group: 'manage',
+    opensDialog: true,
+    label: () => 'Rename',
+    visible: (target) => !target.branch.remote,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'rename-branch', branch: target.branch }),
+  },
+  {
+    id: 'branch.upstream',
+    target: 'branch',
+    group: 'manage',
+    opensDialog: true,
+    label: () => 'Set upstream',
+    visible: (target) => !target.branch.remote,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'upstream', branch: target.branch }),
   },
   {
     id: 'branch.reset',
@@ -76,11 +122,8 @@ export const branchActions: readonly Action<'branch'>[] = [
     group: 'manage',
     opensDialog: true,
     label: () => 'Delete',
-    visible: (target) => !target.branch.remote && !target.branch.current,
-    run: async (target, ctx) => {
-      if (!(await confirmAction(`Delete branch "${target.branch.name}"?`, 'Delete branch', 'Delete'))) return;
-      await ctx.repo.act(() => ctx.api.deleteBranch(ctx.facts.project.id, target.branch.name), `Deleted ${target.branch.name}`);
-    },
+    visible: (target) => !target.branch.current,
+    run: (target, ctx) => ctx.repo.setDialog({ kind: 'delete-branch', branch: target.branch }),
   },
   {
     id: 'branch.copyName',

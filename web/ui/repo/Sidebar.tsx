@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { applyStash } from '../actions/stash';
 import { useActionContext, useContextMenu } from '../actions/useContextMenu';
-import { Badge } from '../components';
+import { Badge, inputClass } from '../components';
 import { cx } from '../cx';
 import type { DragPayload, DropTargetSpec } from '../dnd/types';
 import { useDraggable } from '../dnd/useDraggable';
 import { useDropTarget } from '../dnd/useDropTarget';
 import { Icon, type IconName } from '../icons';
+import { refTree, type RefNode } from './refTree';
 import { useRepo } from './RepoProvider';
 
 const SidebarGroup = ({ children }: { children: ReactNode }) => (
@@ -19,6 +20,8 @@ const INERT_DROP: DropTargetSpec = { kind: 'working-copy' };
 const SidebarItem = ({
   icon,
   label,
+  title = label,
+  depth = 0,
   active,
   trailing,
   onClick,
@@ -29,6 +32,8 @@ const SidebarItem = ({
 }: {
   icon: IconName;
   label: string;
+  title?: string;
+  depth?: number;
   active?: boolean;
   trailing?: ReactNode;
   onClick?: () => void;
@@ -43,7 +48,8 @@ const SidebarItem = ({
   return (
     <button
       type="button"
-      title={label}
+      title={title}
+      style={depth ? { paddingLeft: 8 + depth * 14 } : undefined}
       tabIndex={onContextMenu ? 0 : undefined}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -65,12 +71,62 @@ const SidebarItem = ({
   );
 };
 
+const TAGS_SHOWN = 40;
+const FILTER_FROM = 15;
+
+const RefTree = <T extends { name: string }>({
+  nodes,
+  depth = 0,
+  isOpen,
+  onToggle,
+  render,
+}: {
+  nodes: RefNode<T>[];
+  depth?: number;
+  isOpen: (path: string) => boolean;
+  onToggle: (path: string) => void;
+  render: (item: T, label: string, depth: number) => ReactNode;
+}): ReactNode =>
+  nodes.map((node) => {
+    if (node.kind === 'ref') return render(node.item, node.label, depth);
+    const open = isOpen(node.path);
+    return (
+      <Fragment key={node.path}>
+        <button
+          type="button"
+          aria-expanded={open}
+          style={{ paddingLeft: 8 + depth * 14 }}
+          className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md pr-2 text-left text-muted hover:bg-panel hover:text-fg"
+          onClick={() => onToggle(node.path)}
+        >
+          <span className={cx('grid w-[15px] place-items-center text-faint', open && 'rotate-90')}>
+            <Icon name="chevron" size={12} />
+          </span>
+          <span className="min-w-0 flex-1 truncate">{node.label}</span>
+        </button>
+        {open && <RefTree nodes={node.children} depth={depth + 1} isOpen={isOpen} onToggle={onToggle} render={render} />}
+      </Fragment>
+    );
+  });
+
 export const Sidebar = () => {
   const { overview, view, setView, requestSwitch } = useRepo();
   const openMenu = useContextMenu();
   const ctx = useActionContext();
-  const local = overview?.branches.filter((b) => !b.remote) ?? [];
-  const remote = overview?.branches.filter((b) => b.remote) ?? [];
+  const [typed, setFilter] = useState('');
+  const [allTags, setAllTags] = useState(false);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+
+  const searchable = overview !== null && overview.branches.length + overview.tags.length > FILTER_FROM;
+  const filter = searchable ? typed : '';
+  const matches = (name: string) => name.toLowerCase().includes(filter.trim().toLowerCase());
+  const branches = overview?.branches.filter((b) => matches(b.name)) ?? [];
+  const local = branches.filter((b) => !b.remote);
+  const remote = branches.filter((b) => b.remote);
+  const tags = overview?.tags.filter(matches) ?? [];
+  const isOpen = (path: string) => filter !== '' || !closed.has(path);
+  const toggle = (path: string) =>
+    setClosed((paths) => (paths.has(path) ? new Set([...paths].filter((p) => p !== path)) : new Set([...paths, path])));
   const isRef = (ref: string) => view.kind === 'history' && view.ref === ref;
 
   return (
@@ -97,47 +153,72 @@ export const Sidebar = () => {
         onClick={() => setView({ kind: 'settings' })}
       />
 
-      <SidebarGroup>Branches</SidebarGroup>
-      {local.map((b) => (
-        <SidebarItem
-          key={b.name}
-          icon="branch"
-          label={b.name}
-          active={isRef(b.name)}
-          onClick={() => setView({ kind: 'history', ref: b.name })}
-          onDoubleClick={() => requestSwitch({ kind: 'branch', name: b.name })}
-          onContextMenu={openMenu({ kind: 'branch', branch: b })}
-          dragPayload={{ kind: 'branch', name: b.name, remote: false }}
-          dropSpec={{ kind: 'local-branch', name: b.name, current: b.current }}
-          trailing={
-            b.current ? (
-              <span className="size-1.5 rounded-full bg-accent-2" title="Current branch" />
-            ) : b.ahead || b.behind ? (
-              <span className="font-mono text-xs text-faint">
-                {b.ahead ? `↑${b.ahead}` : ''}
-                {b.behind ? `↓${b.behind}` : ''}
-              </span>
-            ) : undefined
-          }
+      {searchable && (
+        <input
+          className={`${inputClass} mt-3.5`}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
+          placeholder="Filter branches and tags"
+          aria-label="Filter branches and tags"
         />
-      ))}
+      )}
+
+      {local.length > 0 && <SidebarGroup>Branches</SidebarGroup>}
+      <RefTree
+        nodes={refTree(local)}
+        isOpen={isOpen}
+        onToggle={toggle}
+        render={(b, label, depth) => (
+          <SidebarItem
+            key={b.name}
+            icon="branch"
+            label={label}
+            title={b.name}
+            depth={depth}
+            active={isRef(b.name)}
+            onClick={() => setView({ kind: 'history', ref: b.name })}
+            onDoubleClick={() => requestSwitch({ kind: 'branch', name: b.name })}
+            onContextMenu={openMenu({ kind: 'branch', branch: b })}
+            dragPayload={{ kind: 'branch', name: b.name, remote: false }}
+            dropSpec={{ kind: 'local-branch', name: b.name, current: b.current }}
+            trailing={
+              b.current ? (
+                <span className="size-1.5 rounded-full bg-accent-2" title="Current branch" />
+              ) : b.ahead || b.behind ? (
+                <span className="font-mono text-xs text-faint">
+                  {b.ahead ? `↑${b.ahead}` : ''}
+                  {b.behind ? `↓${b.behind}` : ''}
+                </span>
+              ) : undefined
+            }
+          />
+        )}
+      />
 
       {remote.length > 0 && <SidebarGroup>Remotes</SidebarGroup>}
-      {remote.map((b) => (
-        <SidebarItem
-          key={b.name}
-          icon="cloud"
-          label={b.name}
-          active={isRef(b.name)}
-          onClick={() => setView({ kind: 'history', ref: b.name })}
-          onDoubleClick={() => requestSwitch({ kind: 'branch', name: b.name })}
-          onContextMenu={openMenu({ kind: 'branch', branch: b })}
-          dragPayload={{ kind: 'branch', name: b.name, remote: true }}
-        />
-      ))}
+      <RefTree
+        nodes={refTree(remote)}
+        isOpen={isOpen}
+        onToggle={toggle}
+        render={(b, label, depth) => (
+          <SidebarItem
+            key={b.name}
+            icon="cloud"
+            label={label}
+            title={b.name}
+            depth={depth}
+            active={isRef(b.name)}
+            onClick={() => setView({ kind: 'history', ref: b.name })}
+            onDoubleClick={() => requestSwitch({ kind: 'branch', name: b.name })}
+            onContextMenu={openMenu({ kind: 'branch', branch: b })}
+            dragPayload={{ kind: 'branch', name: b.name, remote: true }}
+          />
+        )}
+      />
 
-      {(overview?.tags.length ?? 0) > 0 && <SidebarGroup>Tags</SidebarGroup>}
-      {overview?.tags.slice(0, 40).map((t) => (
+      {tags.length > 0 && <SidebarGroup>Tags</SidebarGroup>}
+      {(allTags ? tags : tags.slice(0, TAGS_SHOWN)).map((t) => (
         <SidebarItem
           key={t}
           icon="tag"
@@ -148,6 +229,15 @@ export const Sidebar = () => {
           dragPayload={{ kind: 'tag', name: t }}
         />
       ))}
+      {!allTags && tags.length > TAGS_SHOWN && (
+        <button
+          type="button"
+          className="h-7 w-full cursor-pointer rounded-md px-2 text-left text-faint hover:bg-panel hover:text-fg"
+          onClick={() => setAllTags(true)}
+        >
+          {`Show all ${tags.length} tags`}
+        </button>
+      )}
 
       {(overview?.stashes.length ?? 0) > 0 && <SidebarGroup>Stashes</SidebarGroup>}
       {overview?.stashes.map((s) => (
