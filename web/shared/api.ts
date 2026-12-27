@@ -2,8 +2,10 @@ import type {
   Account,
   AccountDraft,
   CherryPickResult,
+  Commit,
   CommitSearchCriteria,
   CommitSearchResult,
+  CompareRequest,
   ConflictContext,
   ConflictKind,
   ConflictSide,
@@ -90,6 +92,9 @@ export interface BalzarApi {
   reset(projectId: string, target: string, mode: ResetMode): Promise<void>;
   /** Points a branch that is not checked out at another commit. */
   moveBranch(projectId: string, branch: string, target: string): Promise<void>;
+  /** What it takes to go from one side to the other, as a diff. */
+  compare(projectId: string, request: CompareRequest): Promise<string>;
+  compareCommits(projectId: string, from: string, to: string): Promise<{ incoming: Commit[]; outgoing: Commit[] }>;
   reflog(projectId: string, ref: string): Promise<ReflogEntry[]>;
   /** Undoes the latest action made in Balzar and returns what it was. */
   undo(projectId: string): Promise<string>;

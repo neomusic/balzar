@@ -164,6 +164,8 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
       { kind: 'action', id: 'repo.merge' },
       { kind: 'action', id: 'repo.rebase' },
       { kind: 'action', id: 'repo.reset' },
+      { kind: 'separator' },
+      { kind: 'action', id: 'repo.compare' },
     ],
   },
   {

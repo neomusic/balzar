@@ -84,6 +84,14 @@ export const repoActions: readonly Action<'repo'>[] = [
     run: (_target, ctx) => ctx.repo.setDialog({ kind: 'stash' }),
   },
   {
+    id: 'repo.compare',
+    target: 'repo',
+    group: 'view',
+    opensDialog: true,
+    label: () => 'Compare',
+    run: (_target, ctx) => ctx.repo.setView({ kind: 'compare', from: ctx.facts.currentBranch ?? 'HEAD', to: '' }),
+  },
+  {
     id: 'repo.viewReflog',
     target: 'repo',
     group: 'view',

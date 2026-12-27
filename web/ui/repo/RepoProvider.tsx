@@ -23,6 +23,7 @@ export type View =
   | { kind: 'history'; ref?: string }
   | { kind: 'reflog'; ref: string }
   | { kind: 'stash'; sha: string }
+  | { kind: 'compare'; from: string; to: string | null; path?: string }
   | { kind: 'settings' };
 
 export type RepoDialog =

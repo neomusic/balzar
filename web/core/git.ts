@@ -59,12 +59,28 @@ export const git = async (ctx: GitContext, args: readonly string[], options: Git
 
 /** Never throws on a non-zero exit: stateful operations (merge, rebase, cherry-pick) inspect the repo instead. */
 export const gitRaw = (ctx: GitContext, args: readonly string[], options: GitOptions = {}): Promise<RunResult> =>
-  run(ctx.gitPath, ['-c', 'core.quotepath=off', '-c', 'color.ui=never', '-c', 'log.showSignature=false', ...args], {
-    cwd: ctx.cwd,
-    env: { ...NON_INTERACTIVE, ...ctx.env },
-    input: options.input,
-    timeoutMs: options.timeoutMs,
-  });
+  run(
+    ctx.gitPath,
+    [
+      '-c',
+      'core.quotepath=off',
+      '-c',
+      'color.ui=never',
+      '-c',
+      'log.showSignature=false',
+      '-c',
+      'diff.noprefix=false',
+      '-c',
+      'diff.mnemonicPrefix=false',
+      ...args,
+    ],
+    {
+      cwd: ctx.cwd,
+      env: { ...NON_INTERACTIVE, ...ctx.env },
+      input: options.input,
+      timeoutMs: options.timeoutMs,
+    },
+  );
 
 /** `gitRaw`'s network counterpart: same non-interactive env, but a 10-minute timeout and no `-c` flags, so `pull` can stop on a conflict too. */
 export const gitNetworkRaw = (ctx: GitContext, args: readonly string[]): Promise<RunResult> =>

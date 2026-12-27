@@ -45,6 +45,14 @@ export const branchActions: readonly Action<'branch'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'rebase', onto: target.branch.name, branch: ctx.facts.currentBranch! }),
   },
   {
+    id: 'branch.compare',
+    target: 'branch',
+    group: 'manage',
+    label: (_target, facts) => `Compare with ${facts.currentBranch ?? 'HEAD'}`,
+    visible: (target) => !target.branch.current,
+    run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: ctx.facts.currentBranch ?? 'HEAD', to: target.branch.name }),
+  },
+  {
     id: 'branch.reflog',
     target: 'branch',
     group: 'manage',

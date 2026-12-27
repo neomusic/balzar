@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { inputClass } from '../components';
 import { useRepo } from './RepoProvider';
 
@@ -14,18 +15,19 @@ export const RefInput = ({
   autoFocus?: boolean;
 }) => {
   const { overview } = useRepo();
+  const listId = useId();
   return (
     <>
       <input
         autoFocus={autoFocus}
-        list="repo-refs"
+        list={listId}
         className={`${inputClass} font-mono`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && onSubmit?.()}
         placeholder="main, v1.0 or 3f2a1c9"
       />
-      <datalist id="repo-refs">
+      <datalist id={listId}>
         {[...(overview?.branches.map((b) => b.name) ?? []), ...(overview?.tags ?? [])].map((name) => (
           <option key={name} value={name} />
         ))}

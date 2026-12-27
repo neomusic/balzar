@@ -75,6 +75,15 @@ export const fileActions: readonly Action<'wc-file'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'stash', paths: [target.change.path] }),
   },
   {
+    id: 'file.compare',
+    target: 'wc-file',
+    group: 'compare',
+    opensDialog: true,
+    label: () => 'Compare with branch',
+    visible: (target) => target.change.worktree !== 'untracked' && !target.change.conflict,
+    run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: '', to: null, path: target.change.path }),
+  },
+  {
     id: 'file.ignore',
     target: 'wc-file',
     group: 'ignore',

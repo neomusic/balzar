@@ -5,6 +5,7 @@ import { getAppMenu } from '../actions/useAppMenu';
 import { Button, Empty, Page } from '../components';
 import { DragGhost } from '../dnd/DragGhost';
 import { DragProvider } from '../dnd/DragProvider';
+import { CompareView } from './CompareView';
 import { DetachedBanner } from './DetachedBanner';
 import { RepoDialogs } from './dialogs/RepoDialogs';
 import { History } from './History';
@@ -28,6 +29,7 @@ const Main = () => {
   if (view.kind === 'history') return <History project={project} refName={view.ref} version={version} />;
   if (view.kind === 'reflog') return <Reflog refName={view.ref} />;
   if (view.kind === 'stash') return <StashView sha={view.sha} />;
+  if (view.kind === 'compare') return <CompareView key={JSON.stringify(view)} from={view.from} to={view.to} path={view.path} />;
   return <ProjectSettings project={project} remotes={overview.remotes} onChanged={reload} />;
 };
 

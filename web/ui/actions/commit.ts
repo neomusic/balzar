@@ -103,6 +103,23 @@ export const commitActions: readonly Action<'commits'>[] = [
     run: (target, ctx) => ctx.repo.setDialog({ kind: 'reset', branch: ctx.facts.currentBranch!, target: target.commits[0]!.shortHash }),
   },
   {
+    id: 'commit.compareWorkingCopy',
+    target: 'commits',
+    group: 'compare',
+    label: () => 'Compare with working copy',
+    visible: (target) => target.commits.length === 1,
+    run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: target.commits[0]!.shortHash, to: null }),
+  },
+  {
+    id: 'commit.comparePair',
+    target: 'commits',
+    group: 'compare',
+    label: () => 'Compare the two commits',
+    visible: (target) => target.commits.length === 2,
+    // History lists the newer one first.
+    run: (target, ctx) => ctx.repo.setView({ kind: 'compare', from: target.commits[1]!.shortHash, to: target.commits[0]!.shortHash }),
+  },
+  {
     id: 'commit.copy',
     target: 'commits',
     group: 'copy',

@@ -5,6 +5,7 @@ import type { Account, GitVersion, Identity, OperationInProgress, OperationOutco
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { describeTarget } from '../shared/switchTarget';
 import { atLeast, parseGitVersion } from './capabilities';
+import { compare, compareCommits } from './compare';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
 import { fetchArgs, pullArgs, pushArgs } from './commands';
@@ -298,13 +299,13 @@ export const createService = (store: Store): BalzarApi => {
 
     searchHistory: (projectId, criteria) => searchHistory(repoCtx(projectId), criteria),
 
-    commitDiff: (projectId, hash) => git(repoCtx(projectId), ['show', '--format=', '--patch', '--find-renames', hash]),
+    commitDiff: (projectId, hash) => git(repoCtx(projectId), ['show', '--no-ext-diff', '--format=', '--patch', '--find-renames', hash]),
 
     branchesContaining: (projectId, hash) => branchesContaining(repoCtx(projectId), hash),
 
     fileDiff: async (projectId, path, staged) => {
       const ctx = repoCtx(projectId);
-      const diff = await git(ctx, ['diff', ...(staged ? ['--cached'] : []), '--find-renames', '--', path]);
+      const diff = await git(ctx, ['diff', '--no-ext-diff', ...(staged ? ['--cached'] : []), '--find-renames', '--', path]);
       if (diff || staged) return diff;
       const nullDevice = platform().os === 'windows' ? 'NUL' : '/dev/null';
       return git(ctx, ['diff', '--no-index', '--', nullDevice, path], { allowFailure: true });
@@ -384,6 +385,10 @@ export const createService = (store: Store): BalzarApi => {
       if (options.noCommit) return applyToWorkingCopy(projectId, args);
       return recorded(projectId, `Revert ${countCommits(hashes)}`, 'keep', () => startOperation(projectId, args));
     },
+
+    compare: (projectId, request) => compare(repoCtx(projectId), request),
+
+    compareCommits: (projectId, from, to) => compareCommits(repoCtx(projectId), from, to),
 
     reflog: (projectId, ref) => readReflog(repoCtx(projectId), ref),
 

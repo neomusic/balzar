@@ -345,6 +345,15 @@ export interface StashOptions {
   paths?: string[];
 }
 
+export interface CompareRequest {
+  from: string;
+  /** Null for the working copy. */
+  to: string | null;
+  /** Ignore what `from` changed after the two parted ways. */
+  sinceDivergence: boolean;
+  path?: string;
+}
+
 export interface ReflogEntry {
   commit: Commit;
   /** Git's own words, such as "reset: moving to HEAD~1". */

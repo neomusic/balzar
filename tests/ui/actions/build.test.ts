@@ -93,6 +93,7 @@ describe('branch menu', () => {
       'branch.checkout',
       'branch.merge',
       'branch.rebase',
+      'branch.compare',
       'branch.reflog',
       'branch.reset',
       'branch.delete',
@@ -102,7 +103,14 @@ describe('branch menu', () => {
 
   test('hides Delete and relabels Checkout for a remote branch', () => {
     const spec = run(branchActions, branchTarget({ name: 'origin/feature', remote: true }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.checkoutDetached', 'branch.merge', 'branch.rebase', 'branch.copyName']);
+    expect(idsOf(spec)).toEqual([
+      'branch.checkout',
+      'branch.checkoutDetached',
+      'branch.merge',
+      'branch.rebase',
+      'branch.compare',
+      'branch.copyName',
+    ]);
     const checkout = spec.find((item) => item.kind === 'item' && item.id === 'branch.checkout');
     expect(checkout).toMatchObject({ label: 'Checkout as local branch' });
   });
@@ -136,6 +144,8 @@ describe('commits menu', () => {
       { kind: 'separator' },
       { id: 'commit.reset', label: 'Reset main to here…' },
       { kind: 'separator' },
+      { id: 'commit.compareWorkingCopy' },
+      { kind: 'separator' },
       { kind: 'submenu', label: 'Copy' },
     ]);
   });
@@ -157,7 +167,7 @@ describe('commits menu', () => {
 
   test('offers only what works on several commits once more than one is selected', () => {
     const spec = run(commitActions, { kind: 'commits', commits: [commit(), commit({ hash: 'b' })] }, makeContext());
-    expect(idsOf(spec)).toEqual(['commit.cherryPick', 'commit.apply', 'commit.revert']);
+    expect(idsOf(spec)).toEqual(['commit.cherryPick', 'commit.apply', 'commit.revert', 'commit.comparePair']);
   });
 });
 
@@ -226,6 +236,7 @@ describe('working copy file menu', () => {
       'file.stage',
       'file.discard',
       'file.stash',
+      'file.compare',
       'file.open',
       'file.reveal',
       'file.copyPath',
@@ -239,7 +250,15 @@ describe('working copy file menu', () => {
       { kind: 'wc-file', change: fileChange({ worktree: 'unmodified', index: 'added' }), staged: true },
       makeContext(),
     );
-    expect(idsOf(spec)).toEqual(['file.unstage', 'file.stash', 'file.open', 'file.reveal', 'file.copyPath', 'file.copyRelativePath']);
+    expect(idsOf(spec)).toEqual([
+      'file.unstage',
+      'file.stash',
+      'file.compare',
+      'file.open',
+      'file.reveal',
+      'file.copyPath',
+      'file.copyRelativePath',
+    ]);
   });
 
   test('offers Ignore with extension and folder entries for an untracked file', () => {
