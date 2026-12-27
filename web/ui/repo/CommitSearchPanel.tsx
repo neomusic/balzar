@@ -1,7 +1,27 @@
 import { useEffect, useState } from 'react';
 import type { Branch, CommitSearchCriteria } from '../../shared/model';
-import { Button, Select, inputClass } from '../components';
+import { Button, Checkbox, Select, inputClass } from '../components';
 import { cx } from '../cx';
+
+/** Searching contents reads every change in the history, so it waits for Enter rather than follow each key. */
+const ContentInput = ({ value, onSearch }: { value: string; onSearch: (value: string) => void }) => {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      className={`${inputClass} font-mono`}
+      placeholder="Text added or removed, then Enter"
+      title="Can take a while in a long history"
+      value={draft}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (!e.target.value) onSearch('');
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && onSearch(draft)}
+      onBlur={() => draft !== value && onSearch(draft)}
+    />
+  );
+};
 
 /**
  * A right-edge drawer, not an inline panel: search has enough fields (text,
@@ -73,16 +93,23 @@ export const CommitSearchPanel = ({
           value={criteria.hash ?? ''}
           onChange={(e) => onCriterionChange('hash', e.target.value || undefined)}
         />
+        <input
+          className={`${inputClass} font-mono`}
+          placeholder="File path"
+          value={criteria.path ?? ''}
+          onChange={(e) => onCriterionChange('path', e.target.value || undefined)}
+        />
+        <ContentInput value={criteria.content ?? ''} onSearch={(value) => onCriterionChange('content', value || undefined)} />
         <div className="flex gap-2">
           <input
             type="date"
-            className={inputClass}
+            className={`${inputClass} min-w-0`}
             value={criteria.dateFrom ?? ''}
             onChange={(e) => onCriterionChange('dateFrom', e.target.value || undefined)}
           />
           <input
             type="date"
-            className={inputClass}
+            className={`${inputClass} min-w-0`}
             value={criteria.dateTo ?? ''}
             onChange={(e) => onCriterionChange('dateTo', e.target.value || undefined)}
           />
@@ -96,6 +123,16 @@ export const CommitSearchPanel = ({
             </option>
           ))}
         </Select>
+        <Checkbox checked={criteria.hideMerges ?? false} onChange={(value) => onCriterionChange('hideMerges', value)}>
+          Hide merges
+        </Checkbox>
+        <Checkbox
+          checked={criteria.firstParent ?? false}
+          onChange={(value) => onCriterionChange('firstParent', value)}
+          title="Leaves out the commits that came in through merges"
+        >
+          First parent only
+        </Checkbox>
         {isSearching && (
           <Button small variant="ghost" onClick={onClear}>
             Clear search

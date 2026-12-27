@@ -320,6 +320,13 @@ export interface CommitSearchCriteria {
   dateTo?: string;
   /** Branch name; absent = all branches. */
   ref?: string;
+  /** Any part of a file's path; `*` and `?` are wildcards. */
+  path?: string;
+  /** Text that a commit adds or removes. */
+  content?: string;
+  hideMerges?: boolean;
+  /** Leaves out what came in through merges. */
+  firstParent?: boolean;
 }
 
 export interface CommitSearchResult {

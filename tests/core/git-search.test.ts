@@ -27,6 +27,7 @@ describe('searchHistoryArgs', () => {
       '--fixed-strings',
       '--regexp-ignore-case',
       '--all',
+      '--',
     ]);
   });
 
@@ -42,7 +43,7 @@ describe('searchHistoryArgs', () => {
 
   test('uses the given ref instead of --all when one is set', () => {
     const args = searchHistoryArgs({ ref: 'origin/main' });
-    expect(args.at(-1)).toBe('origin/main');
+    expect(args.slice(-2)).toEqual(['origin/main', '--']);
     expect(args).not.toContain('--all');
   });
 
@@ -50,7 +51,7 @@ describe('searchHistoryArgs', () => {
     const args = searchHistoryArgs({ author: 'mario', message: 'fix', ref: 'main' });
     expect(args).toContain('--author=mario');
     expect(args).toContain('--grep=fix');
-    expect(args.at(-1)).toBe('main');
+    expect(args.slice(-2)).toEqual(['main', '--']);
   });
 });
 

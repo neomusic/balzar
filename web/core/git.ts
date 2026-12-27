@@ -294,7 +294,7 @@ export const readOverview = async (
 
 export const readHistory = async (ctx: GitContext, { ref, skip, limit }: HistoryQuery): Promise<HistoryPage> => {
   // One more than asked for tells whether another page follows.
-  const args = ['log', `--format=${LOG_FORMAT}`, `-n${limit + 1}`, `--skip=${skip}`, '--date-order', ref ?? '--all'];
+  const args = ['log', `--format=${LOG_FORMAT}`, `-n${limit + 1}`, `--skip=${skip}`, '--date-order', ref ?? '--all', '--'];
   const commits = parseLog(await git(ctx, args, { allowFailure: true }));
   return { commits: commits.slice(0, limit), hasMore: commits.length > limit };
 };
@@ -323,7 +323,13 @@ export const searchHistoryArgs = (criteria: CommitSearchCriteria): string[] => {
   const args = ['log', `--format=${LOG_FORMAT}`, `-n${NATIVE_FETCH_CAP}`, '--date-order', '--fixed-strings', '--regexp-ignore-case'];
   if (criteria.author) args.push(`--author=${criteria.author}`);
   if (criteria.message) args.push(`--grep=${criteria.message}`);
-  args.push(criteria.ref ?? '--all');
+  if (criteria.content) args.push(`-S${criteria.content}`);
+  if (criteria.hideMerges) args.push('--no-merges');
+  if (criteria.firstParent) args.push('--first-parent');
+  // The dashes also keep a branch from being taken for a folder of the same name.
+  args.push(criteria.ref ?? '--all', '--');
+  // Brackets are common in file names, such as [id].tsx, and rarely meant as a pattern.
+  if (criteria.path) args.push(`:(top,icase)*${criteria.path.replace(/[[\\]/g, '\\$&')}*`);
   return args;
 };
 
