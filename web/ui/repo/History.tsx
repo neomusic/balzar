@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Commit, CommitSearchCriteria, CommitSearchResult, Project } from '../../shared/model';
 import { useHotkeys } from '../actions/hotkeys';
 import { useContextMenu } from '../actions/useContextMenu';
-import { Avatar, Badge, Button, Empty, Select, inputClass, relativeTime } from '../components';
+import { Avatar, Badge, Button, Empty, relativeTime } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
 import { useDraggable } from '../dnd/useDraggable';
 import { useDropTarget } from '../dnd/useDropTarget';
 import { CommitDiff } from './Diff';
 import { CommitInspector } from './CommitInspector';
+import { CommitSearchPanel } from './CommitSearchPanel';
 import { CommitGraph, hiddenLaneCount } from './graph/CommitGraph';
 import { layoutGraph } from './graph/layout';
 import { Pane, PaneHeader, PaneScroll, Split } from './layout';
@@ -94,7 +95,6 @@ export function History({ project, refName, version }: { project: Project; refNa
   const [diff, setDiff] = useState('');
   const [criteria, setCriteria] = useState<CommitSearchCriteria>({});
   const [search, setSearch] = useState<CommitSearchResult | null>(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const setCriterion = <K extends keyof CommitSearchCriteria>(key: K, value: CommitSearchCriteria[K]) =>
     setCriteria((c) => ({ ...c, [key]: value || undefined }));
@@ -172,7 +172,7 @@ export function History({ project, refName, version }: { project: Project; refNa
   if (!isSearching && commits !== null && commits.length === 0) return <Empty icon="history" title="No commits yet" />;
 
   return (
-    <Split>
+    <Split className="relative overflow-hidden">
       <Pane>
         <PaneHeader>
           <span className="shrink-0">{refName ?? 'All branches'}</span>
@@ -185,53 +185,17 @@ export function History({ project, refName, version }: { project: Project; refNa
               +{hiddenLanes} more lines
             </Badge>
           )}
-          <input
-            className={`${inputClass} ml-auto max-w-[200px]`}
-            placeholder="Search commit messages…"
-            value={criteria.message ?? ''}
-            onChange={(e) => setCriterion('message', e.target.value || undefined)}
-          />
-          <Button small variant={showAdvanced ? 'primary' : 'default'} onClick={() => setShowAdvanced((v) => !v)}>
-            Filters
-          </Button>
-        </PaneHeader>
-        {showAdvanced && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
-            <input
-              className={`${inputClass} max-w-[160px]`}
-              placeholder="Author"
-              value={criteria.author ?? ''}
-              onChange={(e) => setCriterion('author', e.target.value || undefined)}
+          <div className="ml-auto">
+            <CommitSearchPanel
+              criteria={criteria}
+              onCriterionChange={setCriterion}
+              onClear={() => setCriteria({})}
+              branches={overview?.branches ?? []}
+              dateRangeInvalid={dateRangeInvalid}
+              isSearching={isSearching}
             />
-            <input
-              className={`${inputClass} max-w-[120px] font-mono`}
-              placeholder="Hash"
-              value={criteria.hash ?? ''}
-              onChange={(e) => setCriterion('hash', e.target.value || undefined)}
-            />
-            <input
-              type="date"
-              className={`${inputClass} max-w-[150px]`}
-              value={criteria.dateFrom ?? ''}
-              onChange={(e) => setCriterion('dateFrom', e.target.value || undefined)}
-            />
-            <input
-              type="date"
-              className={`${inputClass} max-w-[150px]`}
-              value={criteria.dateTo ?? ''}
-              onChange={(e) => setCriterion('dateTo', e.target.value || undefined)}
-            />
-            <Select className="max-w-[180px]" value={criteria.ref ?? ''} onChange={(e) => setCriterion('ref', e.target.value || undefined)}>
-              <option value="">All branches</option>
-              {(overview?.branches ?? []).map((b) => (
-                <option key={b.name} value={b.name}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
-            {dateRangeInvalid && <span className="text-xs text-danger">From date must be before the to date.</span>}
           </div>
-        )}
+        </PaneHeader>
         {isSearching ? (
           <PaneScroll>
             <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2 text-xs text-muted">
