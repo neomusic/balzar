@@ -154,6 +154,21 @@ export interface OperationInProgress {
 export type OperationOutcome =
   { kind: 'completed'; output: string } | { kind: 'stopped'; operation: OperationInProgress; conflicts: string[] };
 
+export type SwitchTarget = { kind: 'branch'; name: string } | { kind: 'commit'; rev: string };
+
+/** What happens to uncommitted changes: carried along by a plain checkout, or stashed first. */
+export type DirtyStrategy = 'bring' | 'stash';
+
+export interface SwitchPreview {
+  dirty: boolean;
+  /** Commits only a detached HEAD reaches: leaving it would orphan them. */
+  orphaned: Commit[];
+  /** Tags pointing at a detached HEAD. */
+  tags: string[];
+  /** The branch checked out before this one; null when that was itself a detached HEAD. */
+  previousBranch: string | null;
+}
+
 export interface GitVersion {
   major: number;
   minor: number;

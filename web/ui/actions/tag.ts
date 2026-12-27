@@ -8,7 +8,7 @@ export const tagActions: readonly Action<'tag'>[] = [
     group: 'checkout',
     startsOperation: true,
     label: () => 'Checkout (detached)',
-    run: (target, ctx) => ctx.repo.act(() => ctx.api.checkout(ctx.facts.project.id, target.name), `Checked out ${target.name}`),
+    run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'commit', rev: `refs/tags/${target.name}` }),
   },
   {
     id: 'tag.copyName',

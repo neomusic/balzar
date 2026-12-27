@@ -10,8 +10,16 @@ export const branchActions: readonly Action<'branch'>[] = [
     startsOperation: true,
     label: (target) => (target.branch.remote ? 'Checkout as local branch' : 'Checkout'),
     visible: (target) => !target.branch.current,
-    run: (target, ctx) =>
-      ctx.repo.act(() => ctx.api.checkout(ctx.facts.project.id, target.branch.name), `Switched to ${target.branch.name}`),
+    run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'branch', name: target.branch.name }),
+  },
+  {
+    id: 'branch.checkoutDetached',
+    target: 'branch',
+    group: 'checkout',
+    startsOperation: true,
+    label: () => 'Checkout detached',
+    visible: (target) => target.branch.remote,
+    run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'commit', rev: `refs/remotes/${target.branch.name}` }),
   },
   {
     id: 'branch.delete',

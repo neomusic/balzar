@@ -67,7 +67,7 @@ const SidebarItem = ({
 
 export const Sidebar = () => {
   const { api } = useApp();
-  const { project, overview, view, setView, act } = useRepo();
+  const { project, overview, view, setView, act, requestSwitch } = useRepo();
   const openMenu = useContextMenu();
   const local = overview?.branches.filter((b) => !b.remote) ?? [];
   const remote = overview?.branches.filter((b) => b.remote) ?? [];
@@ -105,7 +105,7 @@ export const Sidebar = () => {
           label={b.name}
           active={isRef(b.name)}
           onClick={() => setView({ kind: 'history', ref: b.name })}
-          onDoubleClick={() => act(() => api.checkout(project.id, b.name), `Switched to ${b.name}`)}
+          onDoubleClick={() => requestSwitch({ kind: 'branch', name: b.name })}
           onContextMenu={openMenu({ kind: 'branch', branch: b })}
           dragPayload={{ kind: 'branch', name: b.name, remote: false }}
           dropSpec={{ kind: 'local-branch', name: b.name, current: b.current }}
@@ -130,7 +130,7 @@ export const Sidebar = () => {
           label={b.name}
           active={isRef(b.name)}
           onClick={() => setView({ kind: 'history', ref: b.name })}
-          onDoubleClick={() => act(() => api.checkout(project.id, b.name), `Checked out ${b.name}`)}
+          onDoubleClick={() => requestSwitch({ kind: 'branch', name: b.name })}
           onContextMenu={openMenu({ kind: 'branch', branch: b })}
           dragPayload={{ kind: 'branch', name: b.name, remote: true }}
         />

@@ -5,6 +5,8 @@ import { getAppMenu } from '../actions/useAppMenu';
 import { Button, Empty, Page } from '../components';
 import { DragGhost } from '../dnd/DragGhost';
 import { DragProvider } from '../dnd/DragProvider';
+import { DetachedBanner } from './DetachedBanner';
+import { RepoDialogs } from './dialogs/RepoDialogs';
 import { History } from './History';
 import { OperationBanner } from './OperationBanner';
 import { ProjectSettings } from './ProjectSettings';
@@ -51,6 +53,7 @@ const RepoShell = () => {
       <div className="flex h-full min-h-0 flex-col">
         <Toolbar onBack={close} />
         <OperationBanner />
+        <DetachedBanner />
         <div className="grid min-h-0 flex-1 grid-cols-[236px_1fr]">
           <Sidebar />
           <main className="flex min-h-0 min-w-0 flex-col overflow-hidden">
@@ -58,6 +61,7 @@ const RepoShell = () => {
           </main>
         </div>
       </div>
+      <RepoDialogs />
       <DragGhost />
     </DragProvider>
   );

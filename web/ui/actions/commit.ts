@@ -1,6 +1,6 @@
 import type { Commit } from '../../shared/model';
 import { copyText } from '../components';
-import type { Action } from './types';
+import type { Action, RepoFacts, TargetOf } from './types';
 
 const copyAction = (id: string, label: string, value: (commit: Commit) => string): Action<'commits'> => ({
   id,
@@ -13,7 +13,34 @@ const copyAction = (id: string, label: string, value: (commit: Commit) => string
   },
 });
 
+/** A local branch, other than the current one, whose tip is the clicked commit. */
+const branchAtTip = (target: TargetOf<'commits'>, facts: RepoFacts): string | undefined => {
+  if (target.commits.length !== 1) return undefined;
+  const { refs } = target.commits[0]!;
+  return facts.overview.branches.find((b) => !b.remote && !b.current && refs.includes(b.name))?.name;
+};
+
 export const commitActions: readonly Action<'commits'>[] = [
+  {
+    id: 'commit.checkoutBranch',
+    target: 'commits',
+    group: 'checkout',
+    startsOperation: true,
+    label: (target, facts) => `Checkout ${branchAtTip(target, facts)}`,
+    visible: (target, facts) => branchAtTip(target, facts) !== undefined,
+    run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'branch', name: branchAtTip(target, ctx.facts)! }),
+  },
+  {
+    id: 'commit.checkout',
+    target: 'commits',
+    group: 'checkout',
+    startsOperation: true,
+    label: () => 'Checkout this commit (detached)',
+    visible: (target) => target.commits.length === 1,
+    available: (target, { overview: { status } }) =>
+      !(status.detached && status.head === target.commits[0]!.hash) || 'This commit is already checked out',
+    run: (target, ctx) => ctx.repo.requestSwitch({ kind: 'commit', rev: target.commits[0]!.hash }),
+  },
   {
     id: 'commit.copy',
     target: 'commits',

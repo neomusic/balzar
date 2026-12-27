@@ -1,16 +1,34 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { GitError } from '../../core/errors';
 import { native } from '../../core/native';
 import { windowTitle } from '../../core/windowTitle';
-import type { Identity, OperationOutcome, Project, RepoIdentity, RepoOverview } from '../../shared/model';
+import type {
+  DirtyStrategy,
+  Identity,
+  OperationOutcome,
+  Project,
+  RepoIdentity,
+  RepoOverview,
+  SwitchPreview,
+  SwitchTarget,
+} from '../../shared/model';
+import { describeTarget } from '../../shared/switchTarget';
 import { useApp } from '../context';
 
 export type View = { kind: 'changes' } | { kind: 'history'; ref?: string } | { kind: 'settings' };
+
+export type RepoDialog =
+  | { kind: 'switch'; target: SwitchTarget; preview: SwitchPreview; blocked: boolean }
+  | { kind: 'checkout' }
+  | { kind: 'create-branch'; checkout: boolean };
 
 export interface RepoController {
   project: Project;
   overview: RepoOverview | null;
   repoIdentity: RepoIdentity | null;
   identity: Identity | undefined;
+  /** Set only while HEAD is detached. */
+  detached: SwitchPreview | null;
   error: string | null;
   version: number;
   view: View;
@@ -21,7 +39,15 @@ export interface RepoController {
   network: (label: string, action: () => Promise<string>) => Promise<void>;
   /** Like act, for stateful operations: on a stop, switches to the Working copy and explains what to do next. */
   operate: (label: string, action: () => Promise<OperationOutcome>) => Promise<OperationOutcome | undefined>;
+  dialog: RepoDialog | null;
+  setDialog: (dialog: RepoDialog | null) => void;
+  /** The one way to change branch or commit: switches right away, or asks first when work could be left behind. */
+  requestSwitch: (target: SwitchTarget) => Promise<void>;
+  runSwitch: (target: SwitchTarget, strategy: DirtyStrategy) => Promise<void>;
 }
+
+const wouldOverwrite = (error: unknown): boolean =>
+  error instanceof GitError && (error.code === 'local-changes-overwritten' || error.code === 'untracked-overwritten');
 
 const Ctx = createContext<RepoController | null>(null);
 
@@ -29,6 +55,8 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const { api, snapshot, attempt, notify } = useApp();
   const [overview, setOverview] = useState<RepoOverview | null>(null);
   const [repoIdentity, setRepoIdentity] = useState<RepoIdentity | null>(null);
+  const [detached, setDetached] = useState<SwitchPreview | null>(null);
+  const [dialog, setDialog] = useState<RepoDialog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ kind: 'changes' });
   const [version, setVersion] = useState(0);
@@ -36,7 +64,9 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
   const reload = useCallback(async () => {
     try {
       const [next, resolved] = await Promise.all([api.overview(project.id), api.repoIdentity(project.id)]);
+      const preview = next.status.detached ? await api.previewSwitch(project.id) : null;
       setOverview(next);
+      setDetached(preview);
       setRepoIdentity(resolved);
       setError(null);
       setVersion((v) => v + 1);
@@ -93,11 +123,77 @@ export const RepoProvider = ({ project, onClose, children }: { project: Project;
     [act, notify],
   );
 
+  const runSwitch = useCallback(
+    async (target: SwitchTarget, strategy: DirtyStrategy) => {
+      const name = describeTarget(target);
+      const result = await act(async () => {
+        try {
+          await api.switchTo(project.id, target, strategy);
+          return 'switched' as const;
+        } catch (e) {
+          if (strategy === 'bring' && wouldOverwrite(e)) return api.previewSwitch(project.id);
+          throw e;
+        }
+      });
+      if (!result) return;
+      if (result !== 'switched') setDialog({ kind: 'switch', target, preview: result, blocked: true });
+      else if (strategy === 'stash') notify('success', `Switched to ${name}. Your changes are in the latest stash.`);
+      else notify('success', `Switched to ${name}`);
+    },
+    [act, api, notify, project.id],
+  );
+
+  const requestSwitch = useCallback(
+    async (target: SwitchTarget) => {
+      const preview = await attempt(() => api.previewSwitch(project.id));
+      if (!preview) return;
+      if (preview.dirty || preview.orphaned.length > 0) setDialog({ kind: 'switch', target, preview, blocked: false });
+      else await runSwitch(target, 'bring');
+    },
+    [api, attempt, project.id, runSwitch],
+  );
+
   const identity = snapshot.identities.find((i) => i.id === (project.identityId ?? snapshot.settings.defaultIdentityId));
 
   const value = useMemo<RepoController>(
-    () => ({ project, overview, repoIdentity, identity, error, version, view, setView, reload, close: onClose, act, network, operate }),
-    [project, overview, repoIdentity, identity, error, version, view, reload, onClose, act, network, operate],
+    () => ({
+      project,
+      overview,
+      repoIdentity,
+      identity,
+      detached,
+      error,
+      version,
+      view,
+      setView,
+      reload,
+      close: onClose,
+      act,
+      network,
+      operate,
+      dialog,
+      setDialog,
+      requestSwitch,
+      runSwitch,
+    }),
+    [
+      project,
+      overview,
+      repoIdentity,
+      identity,
+      detached,
+      error,
+      version,
+      view,
+      reload,
+      onClose,
+      act,
+      network,
+      operate,
+      dialog,
+      requestSwitch,
+      runSwitch,
+    ],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

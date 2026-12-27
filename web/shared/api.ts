@@ -4,6 +4,7 @@ import type {
   Commit,
   CommitSearchCriteria,
   CommitSearchResult,
+  DirtyStrategy,
   GitVersion,
   Identity,
   OnePasswordStatus,
@@ -15,6 +16,8 @@ import type {
   RepoOverview,
   Settings,
   Snapshot,
+  SwitchPreview,
+  SwitchTarget,
 } from './model';
 
 /** Everything the UI may ask of the core; the UI never runs git or touches storage directly. */
@@ -53,7 +56,9 @@ export interface BalzarApi {
   unstage(projectId: string, paths: string[]): Promise<void>;
   discard(projectId: string, paths: string[]): Promise<void>;
   commit(projectId: string, message: string, amend: boolean, allowEmpty?: boolean): Promise<void>;
-  checkout(projectId: string, branch: string): Promise<void>;
+  previewSwitch(projectId: string): Promise<SwitchPreview>;
+  /** Rejects with a `GitError` when `bring` would overwrite local changes; nothing has moved by then. */
+  switchTo(projectId: string, target: SwitchTarget, strategy: DirtyStrategy): Promise<void>;
   createBranch(projectId: string, name: string, checkout: boolean): Promise<void>;
   deleteBranch(projectId: string, name: string): Promise<void>;
   fetch(projectId: string): Promise<string>;

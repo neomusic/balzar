@@ -90,7 +90,7 @@ describe('branch menu', () => {
 
   test('hides Delete and relabels Checkout for a remote branch', () => {
     const spec = run(branchActions, branchTarget({ name: 'origin/feature', remote: true }), makeContext());
-    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.copyName']);
+    expect(idsOf(spec)).toEqual(['branch.checkout', 'branch.checkoutDetached', 'branch.copyName']);
     const checkout = spec.find((item) => item.kind === 'item' && item.id === 'branch.checkout');
     expect(checkout).toMatchObject({ label: 'Checkout as local branch' });
   });
@@ -110,9 +110,24 @@ describe('branch menu', () => {
 });
 
 describe('commits menu', () => {
-  test('offers the Copy submenu for a single commit', () => {
+  test('offers a detached checkout and the Copy submenu for a single commit', () => {
     const spec = run(commitActions, { kind: 'commits', commits: [commit()] }, makeContext());
-    expect(spec).toMatchObject([{ kind: 'submenu', label: 'Copy' }]);
+    expect(spec).toMatchObject([{ id: 'commit.checkout' }, { kind: 'separator' }, { kind: 'submenu', label: 'Copy' }]);
+  });
+
+  test('puts the local branch first when the commit is its tip', () => {
+    const ctx = makeContext();
+    ctx.facts.overview.branches = [branchTarget({ name: 'main', current: true }).branch, branchTarget({ name: 'feature' }).branch];
+    const spec = run(commitActions, { kind: 'commits', commits: [commit({ refs: ['HEAD -> main', 'feature'] })] }, ctx);
+    expect(spec[0]).toMatchObject({ id: 'commit.checkoutBranch', label: 'Checkout feature' });
+    expect(spec[1]).toMatchObject({ id: 'commit.checkout' });
+  });
+
+  test('disables checkout of the commit HEAD is already detached at', () => {
+    const ctx = makeContext();
+    const at = commit();
+    ctx.facts.overview.status = { ...ctx.facts.overview.status, branch: null, detached: true, head: at.hash };
+    expect(run(commitActions, { kind: 'commits', commits: [at] }, ctx)[0]).toMatchObject({ id: 'commit.checkout', enabled: false });
   });
 
   test('hides the Copy submenu once more than one commit is selected', () => {

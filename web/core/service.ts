@@ -30,6 +30,7 @@ import { baseName, joinPath, platform } from './platform';
 import { accountForUrl, gitCredentialEnv, listRepositories, verifyAccount } from './providers';
 import { parseOperation } from './repoState';
 import { Store } from './store';
+import { previewSwitch, switchTo } from './switch';
 
 const samePath = (a: string, b: string): boolean => a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase();
 
@@ -296,14 +297,9 @@ export const createService = (store: Store): BalzarApi => {
       await git(ctx, [...args, ...(message.trim() ? ['-F', '-'] : ['--no-edit'])], { input: message });
     },
 
-    checkout: async (projectId, branch) => {
-      const ctx = repoCtx(projectId);
-      const exists = async (ref: string) => (await git(ctx, ['rev-parse', '--verify', '-q', ref], { allowFailure: true })).trim() !== '';
-      if (await exists(`refs/heads/${branch}`)) return void (await git(ctx, ['checkout', branch]));
-      const local = branch.slice(branch.indexOf('/') + 1);
-      if (await exists(`refs/heads/${local}`)) return void (await git(ctx, ['checkout', local]));
-      await git(ctx, ['checkout', '--track', branch]);
-    },
+    previewSwitch: (projectId) => previewSwitch(repoCtx(projectId)),
+
+    switchTo: async (projectId, target, strategy) => switchTo(repoCtx(projectId), await gitDirFor(projectId), target, strategy),
 
     createBranch: async (projectId, name, checkout) => {
       await git(repoCtx(projectId), checkout ? ['checkout', '-b', name] : ['branch', name]);

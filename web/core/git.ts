@@ -20,6 +20,9 @@ import { parseOperation } from './repoState';
 const FIELD = '\x1f';
 const RECORD = '\x1e';
 
+/** One record per commit, in the field order `parseLog` reads. */
+export const LOG_FORMAT = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
+
 export interface GitContext {
   gitPath: string;
   cwd: string;
@@ -270,8 +273,7 @@ export const readOverview = async (ctx: GitContext, gitDir: string): Promise<Rep
 };
 
 export const readHistory = async (ctx: GitContext, ref: string | undefined, limit: number): Promise<Commit[]> => {
-  const format = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
-  const args = ['log', `--format=${format}`, `-n${limit}`, '--date-order'];
+  const args = ['log', `--format=${LOG_FORMAT}`, `-n${limit}`, '--date-order'];
   args.push(ref ?? '--all');
   const raw = await git(ctx, args, { allowFailure: true });
   return parseLog(raw);
@@ -298,8 +300,7 @@ export const NATIVE_FETCH_CAP = 5000;
  * conditionally adding them per-flag.
  */
 export const searchHistoryArgs = (criteria: CommitSearchCriteria): string[] => {
-  const format = ['%H', '%h', '%T', '%P', '%an', '%ae', '%aI', '%s', '%b', '%D'].join('%x1f') + '%x1e';
-  const args = ['log', `--format=${format}`, `-n${NATIVE_FETCH_CAP}`, '--date-order', '--fixed-strings', '--regexp-ignore-case'];
+  const args = ['log', `--format=${LOG_FORMAT}`, `-n${NATIVE_FETCH_CAP}`, '--date-order', '--fixed-strings', '--regexp-ignore-case'];
   if (criteria.author) args.push(`--author=${criteria.author}`);
   if (criteria.message) args.push(`--grep=${criteria.message}`);
   args.push(criteria.ref ?? '--all');
