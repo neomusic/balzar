@@ -60,6 +60,20 @@ test('refuses to leave commits behind that are on no branch', async () => {
   await expect(update()).rejects.toThrow('on no branch');
 });
 
+test('looks for such commits in nested submodules too', async () => {
+  const lib = { ...app, cwd: join(app.cwd, '../lib') };
+  const deep = { ...app, cwd: join(app.cwd, '../deep') };
+  await mkdir(deep.cwd);
+  await git(deep, ['init', '-q', '-b', 'main']);
+  await git(deep, ['commit', '-q', '--allow-empty', '-m', 'deep']);
+  await git(lib, ['submodule', '--quiet', 'add', '--', deep.cwd, 'deep']);
+  await git(lib, ['commit', '-q', '-m', 'nested']);
+  await git(sub, ['pull', '-q', 'origin', 'main']);
+  await git(sub, ['submodule', '--quiet', 'update', '--init']);
+  await git({ ...app, cwd: join(sub.cwd, 'deep') }, ['commit', '-q', '--allow-empty', '-m', 'lost']);
+  await expect(update()).rejects.toThrow(`${PATH}/deep has commits`);
+});
+
 test('discarding everything else leaves submodules alone', async () => {
   await git(sub, ['commit', '-q', '--allow-empty', '-m', 'two']);
   await writeFile(join(app.cwd, 'file'), 'x');

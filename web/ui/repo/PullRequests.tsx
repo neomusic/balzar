@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PullRequest } from '../../shared/model';
+import { PULL_REQUEST_LIMIT } from '../../shared/providerLinks';
 import { requestsSource } from '../actions/web';
 import { useActionContext } from '../actions/useContextMenu';
 import { Badge, Button, Empty, relativeTime } from '../components';
@@ -58,7 +59,7 @@ export const PullRequests = () => {
     <>
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <span className="font-semibold">{`Open ${source.request}s`}</span>
-        {requests && <Badge>{requests.length}</Badge>}
+        {requests && <Badge>{requests.length < PULL_REQUEST_LIMIT ? requests.length : `${PULL_REQUEST_LIMIT}+`}</Badge>}
         <span className="flex-1" />
         <Button small icon="refresh" onClick={() => setRefreshed((n) => n + 1)}>
           Refresh

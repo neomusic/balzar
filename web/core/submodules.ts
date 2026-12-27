@@ -1,7 +1,6 @@
 import type { FileChange, Submodule } from '../shared/model';
 import { git, type GitContext } from './git';
 import { native } from './native';
-import { hasUnreachableHead } from './revisions';
 
 /** Path to URL, from the output of `git config -z --get-regexp`. */
 export const parseGitmodules = (raw: string): Map<string, string> => {
@@ -30,12 +29,17 @@ export const readSubmodules = async (ctx: GitContext, changes: readonly FileChan
   );
 };
 
+/** Prints the submodules, nested ones too, that are at a commit nobody recorded and no branch holds. */
+const FIND_UNREACHABLE = [
+  'test "$(git rev-parse HEAD)" = "$sha1"',
+  'test -z "$(git rev-list -n1 HEAD --not --branches --tags --remotes)"',
+  'printf "%s\\n" "$displaypath"',
+].join(' || ');
+
 /** Checks out what the repository records for them, downloading them first if need be. */
 export const updateSubmodulesArgs = async (ctx: GitContext, submodules: readonly Submodule[]): Promise<string[]> => {
-  for (const { path, state } of submodules) {
-    if (state === 'moved' && (await hasUnreachableHead({ ...ctx, cwd: `${ctx.cwd}/${path}` }))) {
-      throw new Error(`${path} has commits that are on no branch. Open it and create a branch for them first.`);
-    }
-  }
+  const unreachable = (await git(ctx, ['submodule', '--quiet', 'foreach', '--recursive', FIND_UNREACHABLE])).split('\n');
+  const atRisk = unreachable.find((path) => submodules.some((s) => path === s.path || path.startsWith(`${s.path}/`)));
+  if (atRisk) throw new Error(`${atRisk} has commits that are on no branch. Open it and create a branch for them first.`);
   return ['submodule', 'update', '--init', '--recursive', '--progress', '--', ...submodules.map((s) => s.path)];
 };

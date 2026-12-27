@@ -168,3 +168,6 @@ export const canList = (kind: ProviderKind): boolean => ['github', 'gitlab', 'gi
 /** "group/app", as the APIs of the listed families want it. */
 export const repositoryName = ({ repository, account }: ProviderLinks): string =>
   decodeURIComponent(repository.slice((account?.baseUrl.replace(/\/+$/, '') ?? new URL(repository).origin).length + 1));
+
+/** How many open pull requests are listed at most. */
+export const PULL_REQUEST_LIMIT = 50;

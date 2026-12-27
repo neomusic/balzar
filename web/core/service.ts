@@ -6,14 +6,14 @@ import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { describeTarget } from '../shared/switchTarget';
 import { createActivities } from './activity';
 import { atLeast, parseGitVersion } from './capabilities';
-import { classifyGitError } from './errors';
+import { classifyGitError, GitError } from './errors';
 import { compare, compareCommits } from './compare';
 import { markResolved, mergeToolArgs, mergeToolFor, readConflictContext, resolutionArgs, unmergedPaths } from './conflicts';
 import { discardChanges } from './discard';
 import { discardLines, readFileDiff, stageLines, unstageLines } from './partial';
 import { commitFileDiff, readBlame, readFileHistory, restoreFile } from './fileHistory';
 import { fetchArgs, pullArgs } from './commands';
-import { listPullRequests, pullRequestCheckout } from './pullRequests';
+import { catchUpBranch, listPullRequests, pullRequestCheckout } from './pullRequests';
 import { providerLinks, repositoryName } from '../shared/providerLinks';
 import { readLfsState } from './lfs';
 import { readSubmodules, updateSubmodulesArgs } from './submodules';
@@ -742,7 +742,13 @@ export const createService = (store: Store): BalzarApi => {
       const { account } = await hostedAt(projectId, remote);
       const ctx = await networkCtx(projectId, remote);
       const { fetch, branch } = await pullRequestCheckout(ctx, remote, providerInfo(account.provider).family, request);
-      await network(`Fetch #${request.number}`, ctx, fetch);
+      try {
+        await network(`Fetch #${request.number}`, ctx, fetch);
+      } catch (error) {
+        if (!(error instanceof GitError) || error.code !== 'non-fast-forward') throw error;
+        throw new Error(`${branch} no longer matches #${request.number}. Rename or delete that branch to check it out again.`);
+      }
+      if (!request.fork && branch === request.source) await catchUpBranch(ctx, remote, branch);
       return branch;
     },
 

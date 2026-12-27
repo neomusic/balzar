@@ -1,9 +1,10 @@
 import { beforeEach, expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { git, type GitContext } from '../../web/core/git';
+import { absoluteGitDir, git, type GitContext } from '../../web/core/git';
 import { native } from '../../web/core/native';
-import { listPullRequests, pullRequestCheckout } from '../../web/core/pullRequests';
+import { catchUpBranch, listPullRequests, pullRequestCheckout } from '../../web/core/pullRequests';
+import { switchTo } from '../../web/core/switch';
 import type { Account, ProviderKind } from '../../web/shared/model';
 import { makeRepo } from './harness';
 
@@ -85,8 +86,23 @@ test('a branch of the repository is checked out as itself, so that it can be pus
   await git(here, fetch);
   expect(branch).toBe('origin/feat/a');
   expect(await out(here, 'rev-parse', branch)).toBe(await out(server, 'rev-parse', 'feat/a'));
-  await git(here, ['branch', 'feat/a', 'origin/feat/a']);
-  expect((await pullRequestCheckout(here, 'origin', 'github', request)).branch).toBe('feat/a');
+  await switchTo(here, await absoluteGitDir(here), { kind: 'branch', name: branch }, 'bring');
+  expect(await out(here, 'symbolic-ref', '--short', 'HEAD')).toBe('feat/a');
+  expect(await out(here, 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/feat/a');
+});
+
+test('an older local branch catches up, one with commits of its own stays', async () => {
+  const request = { number: 1, source: 'feat/a', fork: false };
+  await git(here, ['branch', 'feat/a', 'main']);
+  const { fetch, branch } = await pullRequestCheckout(here, 'origin', 'github', request);
+  expect(branch).toBe('feat/a');
+  await git(here, fetch);
+  await catchUpBranch(here, 'origin', branch);
+  expect(await out(here, 'rev-parse', 'feat/a')).toBe(await out(server, 'rev-parse', 'feat/a'));
+  const mine = await out(here, 'commit-tree', '-p', 'main', '-m', 'mine', 'main^{tree}');
+  await git(here, ['branch', '-f', 'feat/a', mine]);
+  await catchUpBranch(here, 'origin', branch);
+  expect(await out(here, 'rev-parse', 'feat/a')).toBe(mine);
 });
 
 test('a fork gets a branch of its own, which is not overwritten later', async () => {

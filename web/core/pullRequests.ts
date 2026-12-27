@@ -1,10 +1,9 @@
 import type { Account, PullRequest } from '../shared/model';
+import { PULL_REQUEST_LIMIT } from '../shared/providerLinks';
 import { providerInfo, type ProviderInfo } from '../shared/providers';
-import type { GitContext } from './git';
+import { gitRaw, type GitContext } from './git';
 import { apiBase, authHeaders, getJson } from './providers';
 import { resolveRef } from './revisions';
-
-const PAGE = 50;
 
 interface GitHubPull {
   number: number;
@@ -63,14 +62,16 @@ export const listPullRequests = async (account: Account, token: string, reposito
   const name = repository.split('/').map(encodeURIComponent).join('/');
   switch (family) {
     case 'github':
-      return (await get<GitHubPull>(`/repos/${name}/pulls?state=open&sort=updated&direction=desc&per_page=${PAGE}`)).map(fromGitHub);
+      return (await get<GitHubPull>(`/repos/${name}/pulls?state=open&sort=updated&direction=desc&per_page=${PULL_REQUEST_LIMIT}`)).map(
+        fromGitHub,
+      );
     case 'gitea':
-      return (await get<GitHubPull>(`/repos/${name}/pulls?state=open&sort=recentupdate&limit=${PAGE}`)).map(fromGitHub);
+      return (await get<GitHubPull>(`/repos/${name}/pulls?state=open&sort=recentupdate&limit=${PULL_REQUEST_LIMIT}`)).map(fromGitHub);
     case 'gitlab': {
       const project = encodeURIComponent(repository);
-      return (await get<GitLabRequest>(`/projects/${project}/merge_requests?state=opened&order_by=updated_at&per_page=${PAGE}`)).map(
-        fromGitLab,
-      );
+      return (
+        await get<GitLabRequest>(`/projects/${project}/merge_requests?state=opened&order_by=updated_at&per_page=${PULL_REQUEST_LIMIT}`)
+      ).map(fromGitLab);
     }
     default:
       throw new Error(`Balzar cannot list the pull requests of ${label}`);
@@ -96,4 +97,9 @@ export const pullRequestCheckout = async (
     fetch: ['fetch', '--progress', '--', remote, `+refs/heads/${source}:refs/remotes/${remote}/${source}`],
     branch: local ? source : `${remote}/${source}`,
   };
+};
+
+/** Brings a local branch up to the remote one, unless it has commits of its own or is checked out somewhere. */
+export const catchUpBranch = async (ctx: GitContext, remote: string, branch: string): Promise<void> => {
+  await gitRaw(ctx, ['fetch', '--quiet', '.', `refs/remotes/${remote}/${branch}:refs/heads/${branch}`]);
 };
