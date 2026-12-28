@@ -53,7 +53,7 @@ jobs:
         run: |
           ids=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           if [ -z "$ids" ]; then
-            awk -v version="${TAG#v}" '/^## /{ found = index($2, "[" version "]") == 1; next } found' CHANGELOG.md > notes.md
+            awk -v version="${TAG#v}" '/^## /{ found = index($2, "[" version "]") == 1 } found' CHANGELOG.md > notes.md
             if ! grep -q '[^[:space:]]' notes.md; then
               echo "::error::CHANGELOG.md has no section for $TAG"
               exit 1

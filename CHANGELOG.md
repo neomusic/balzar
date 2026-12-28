@@ -5,12 +5,7 @@
 
 * ask before checking for updates, then at most once a day ([070a56a](https://github.com/neomusic/balzar/commit/070a56a5b37c63570da21162eccc7b7d8f61d1da))
 * check for updates from the menu and the palette ([3ee8d0a](https://github.com/neomusic/balzar/commit/3ee8d0a231f1d00cd51f26bc096287e290b6428c))
-* check, download and install updates from the native shell ([15a5f81](https://github.com/neomusic/balzar/commit/15a5f81408e3d91090ecb7830f50967f7fe652fe))
-* count running processes behind a gate an update can close ([a7ffc1c](https://github.com/neomusic/balzar/commit/a7ffc1c24b47f2eecdfe5038a0a04c0c4c3f6577))
-* remember whether to check for updates ([e144ba1](https://github.com/neomusic/balzar/commit/e144ba1c674516074f761f0a810c575d5f0c9c5f))
-* show updates and the choice to check for them ([d4aa4fd](https://github.com/neomusic/balzar/commit/d4aa4fd1f6c2f8d4199d5b574306be059294b074))
-* start update checks with the app ([e159815](https://github.com/neomusic/balzar/commit/e1598155dee1e3b0b934fab3e80dc5518ce03924))
-* write the update manifest from a complete, signed release ([73e1d48](https://github.com/neomusic/balzar/commit/73e1d48fbe5391f3104b799b44af5976c9e6c863))
+* check, download and install updates in the app ([15a5f81](https://github.com/neomusic/balzar/commit/15a5f81408e3d91090ecb7830f50967f7fe652fe))
 
 ## [0.3.0](https://github.com/neomusic/balzar/compare/v0.2.0...v0.3.0) (2026-12-28)
 
