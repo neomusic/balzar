@@ -98,8 +98,14 @@ the app needs, and nothing else. `run_process` and
 `run_cancellable` spawn their argument vector directly — no shell is ever involved, so there's no
 string for anything to escape out of. Tokens and SSH secrets go
 through the OS keychain, never through a file Balzar writes itself. The capability file grants
-only the default window permissions plus the dialog and opener plugins — no filesystem or shell
-plugin is enabled, so there's no blanket access sitting unused in the manifest.
+only the default window permissions plus the dialog and opener plugins — no filesystem, shell or
+updater permission is given to the interface, so there's no blanket access sitting unused in the
+manifest.
+
+Balzar can update itself from GitHub Releases. It asks on first launch, and until you agree it only
+looks for a new version when you choose "Check for Updates…". Every download is checked against a
+signing key built into the app before it is installed, and the interface can only ask the native
+shell for an update, never tell it what to install.
 
 ## Build
 
