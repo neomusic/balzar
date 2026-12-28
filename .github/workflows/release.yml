@@ -42,6 +42,8 @@ jobs:
     outputs:
       id: ${{ steps.release.outputs.id }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Find or create the draft
         id: release
         env:
@@ -51,8 +53,12 @@ jobs:
         run: |
           ids=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           if [ -z "$ids" ]; then
-            ids=$(gh api "repos/$REPO/releases" -f tag_name="$TAG" -f name="Balzar $TAG" \
-              -f body='See the assets below to download and install this version.' -F draft=true --jq .id)
+            awk -v version="${TAG#v}" '/^## /{ found = ($2 == version); next } found' CHANGELOG.md > notes.md
+            if ! grep -q '[^[:space:]]' notes.md; then
+              echo "::error::CHANGELOG.md has no section for $TAG"
+              exit 1
+            fi
+            ids=$(gh api "repos/$REPO/releases" -f tag_name="$TAG" -f name="Balzar $TAG" -F body=@notes.md -F draft=true --jq .id)
           fi
           if [ "$(echo "$ids" | wc -l)" -ne 1 ]; then
             echo "::error::Several releases exist for $TAG; delete the extra drafts and run this again"
