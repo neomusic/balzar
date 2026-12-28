@@ -34,9 +34,35 @@ jobs:
       - name: Build frontend bundle
         run: bun run bundle
 
+  # Left to themselves, parallel builds can each find no release and each create one.
+  draft:
+    name: Prepare draft release
+    needs: check
+    runs-on: ubuntu-22.04
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Find or create the draft
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ids=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          if [ -z "$ids" ]; then
+            ids=$(gh api "repos/$REPO/releases" -f tag_name="$TAG" -f name="Balzar $TAG" \
+              -f body='See the assets below to download and install this version.' -F draft=true --jq .id)
+          fi
+          if [ "$(echo "$ids" | wc -l)" -ne 1 ]; then
+            echo "::error::Several releases exist for $TAG; delete the extra drafts and run this again"
+            exit 1
+          fi
+          echo "id=$ids" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.platform }})
-    needs: check
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -84,13 +110,8 @@ jobs:
           args: --config tauri.release.conf.json
           # Parallel jobs would overwrite each other's entries; the manifest job writes it once.
           includeUpdaterJson: false
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Balzar ${{ github.ref_name }}'
-          releaseBody: 'See the assets below to download and install this version.'
-          # Draft so a human reviews the attached installers before they go live;
-          # flip to `false` if you'd rather every tag publish immediately.
-          releaseDraft: true
-          prerelease: false
+          # Still a draft, so a human reviews the attached installers before they go live.
+          releaseId: ${{ needs.draft.outputs.id }}
 
       - name: Verify the macOS signature
         if: matrix.platform == 'macos-latest'
