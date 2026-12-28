@@ -1,4 +1,5 @@
 mod gate;
+mod updates;
 
 use base64::Engine as _;
 use futures_util::future::{select, try_join, Either};
@@ -526,9 +527,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(options)
         .manage(Cancellable::default())
         .manage(ProcessGate::default())
+        .manage(updates::Updates::default())
         .setup(move |app| {
             create_main_window(app, screenshot)?;
             if screenshot {
@@ -557,7 +560,11 @@ pub fn run() {
             read_git_state,
             append_ignore_rule,
             launch_options,
-            save_screenshot
+            save_screenshot,
+            updates::update_supported,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running Balzar");

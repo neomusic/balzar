@@ -21,8 +21,16 @@
     "category": "DeveloperTool",
     "shortDescription": "Git client with per-project identities",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": { "signingIdentity": "-" },
     "linux": {
       "deb": { "depends": ["git", "openssh-client"] }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ3NTg2MkM3QkFBQ0Q5MTAKUldRUTJheTZ4MkpZUjg5VXB3a0FGMnZhcVBFVWJjV1Nvb1BzRWVOZ0tqWFdBZ2xBcnpDUU9kZlMK",
+      "endpoints": ["https://github.com/neomusic/balzar/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
     }
   }
 }
