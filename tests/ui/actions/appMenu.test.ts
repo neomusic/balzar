@@ -39,3 +39,13 @@ test('Windows and Linux open on the File menu, with Settings there instead of an
     expect(file?.entries.some((e) => e.kind === 'command' && e.id === 'app.settings')).toBe(true);
   }
 });
+
+test('checking for updates is in the app menu on macOS and in Help elsewhere, if the copy can update', () => {
+  const menuWithIt = (os: 'windows' | 'macos' | 'linux', canUpdate: boolean) =>
+    submenus(appMenuModel(os, canUpdate)).find((s) => s.entries.some((e) => e.kind === 'command' && e.id === 'app.checkForUpdates'))?.label;
+  expect(menuWithIt('macos', true)).toBe('Balzar');
+  expect(menuWithIt('windows', true)).toBe('Help');
+  expect(menuWithIt('linux', true)).toBe('Help');
+  expect(menuWithIt('macos', false)).toBeUndefined();
+  expect(menuWithIt('linux', false)).toBeUndefined();
+});

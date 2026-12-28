@@ -49,7 +49,7 @@ export const CommandPalette = ({ commands, onClose }: { commands: CommandContext
 
   const all = useMemo(
     () => ({
-      commands: commandItems(commands, ctx, snapshot.os),
+      commands: commandItems(commands, ctx, snapshot.os, commands.api.updates !== null),
       places: [...(ctx ? branchItems(ctx) : []), ...projectItems(snapshot.projects, project?.id, commands.openProject)],
     }),
     [commands, ctx, project, snapshot],

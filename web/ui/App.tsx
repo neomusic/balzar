@@ -44,7 +44,7 @@ function RailButton({ icon, label, active, onClick }: { icon: IconName; label: s
 }
 
 export function App({ openOnStart, screenshot = false }: { openOnStart?: string; screenshot?: boolean }) {
-  const { api, snapshot, toasts, dismiss, attempt } = useApp();
+  const { api, snapshot, toasts, notify, dismiss, attempt } = useApp();
   const [screen, setScreen] = useState<Screen>('repositories');
   const [openProjectId, setOpenProjectId] = useState<string | null>(() =>
     openOnStart ? null : (snapshot.projects.find((p) => p.id === snapshot.settings.lastOpenedProjectId)?.id ?? null),
@@ -87,8 +87,12 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
       goToShortcuts: () => go('shortcuts'),
       // Not on top of a dialog, whose work it could pull away from under it.
       togglePalette: () => setPaletteOpen((isOpen) => !isOpen && !document.querySelector('[role="dialog"]')),
+      checkForUpdates: () =>
+        void attempt(async () => {
+          if ((await api.updates?.check()) === null) notify('success', 'Balzar is up to date');
+        }),
     }),
-    [api, attempt, go, open],
+    [api, attempt, go, notify, open],
   );
   useAppMenu(screenshot, commands);
 

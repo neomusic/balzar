@@ -13,6 +13,7 @@ export interface CommandContext {
   goToRepositories: () => void;
   goToShortcuts: () => void;
   togglePalette: () => void;
+  checkForUpdates: () => void;
 }
 
 export type AppMenuEntry =
@@ -24,8 +25,15 @@ export type AppMenuEntry =
   | { kind: 'submenu'; label: string; entries: AppMenuEntry[] }
   | { kind: 'dynamic'; id: 'recent-projects' };
 
+const CHECK_FOR_UPDATES: AppMenuEntry = {
+  kind: 'command',
+  id: 'app.checkForUpdates',
+  label: 'Check for Updates…',
+  run: (ctx) => ctx.checkForUpdates(),
+};
+
 /** The window menu bar, as data. The command palette lists the same entries. */
-export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] => [
+export const appMenuModel = (os: 'windows' | 'macos' | 'linux', canUpdate = false): AppMenuEntry[] => [
   ...(os === 'macos'
     ? [
         {
@@ -33,6 +41,7 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
           label: 'Balzar',
           entries: [
             { kind: 'predefined' as const, item: { About: null } },
+            ...(canUpdate ? [CHECK_FOR_UPDATES] : []),
             { kind: 'separator' as const },
             {
               kind: 'command' as const,
@@ -210,7 +219,10 @@ export const appMenuModel = (os: 'windows' | 'macos' | 'linux'): AppMenuEntry[] 
   {
     kind: 'submenu',
     label: 'Help',
-    entries: [{ kind: 'command', id: 'app.shortcuts.help', label: 'Keyboard Shortcuts', run: (ctx) => ctx.goToShortcuts() }],
+    entries: [
+      { kind: 'command', id: 'app.shortcuts.help', label: 'Keyboard Shortcuts', run: (ctx) => ctx.goToShortcuts() },
+      ...(canUpdate && os !== 'macos' ? [CHECK_FOR_UPDATES] : []),
+    ],
   },
 ];
 

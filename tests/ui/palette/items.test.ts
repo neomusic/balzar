@@ -48,3 +48,9 @@ test('branches cannot be switched to in the middle of an operation', () => {
   );
   expect(items.map((i) => [i.label, i.unavailable])).toEqual([['dev', 'Finish or abort the merge in progress first']]);
 });
+
+test('offers to check for updates only in a copy that can update', () => {
+  const find = (canUpdate: boolean) => commandItems(commands, null, 'linux', canUpdate).find((i) => i.id === 'app.checkForUpdates');
+  expect(find(true)).toMatchObject({ label: 'Check for Updates…', detail: 'Help' });
+  expect(find(false)).toBeUndefined();
+});

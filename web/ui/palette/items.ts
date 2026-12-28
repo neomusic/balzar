@@ -41,7 +41,12 @@ const fromActions = <K extends Target['kind']>(
   });
 
 /** Everything in the menu bar, and with commits selected everything their context menu offers. */
-export const commandItems = (commandCtx: CommandContext, ctx: ActionContext | null, os: 'windows' | 'macos' | 'linux'): PaletteItem[] => {
+export const commandItems = (
+  commandCtx: CommandContext,
+  ctx: ActionContext | null,
+  os: 'windows' | 'macos' | 'linux',
+  canUpdate = false,
+): PaletteItem[] => {
   const selection = ctx?.facts.selection ?? [];
   const items = new Map<string, PaletteItem>();
   const add = (item: PaletteItem) => {
@@ -52,7 +57,7 @@ export const commandItems = (commandCtx: CommandContext, ctx: ActionContext | nu
     for (const entry of entries) {
       if (entry.kind === 'submenu') walk(entry.entries, entry.label);
       else if (entry.kind === 'command' && entry.id !== 'app.palette') {
-        const detail = menu === 'Help' ? 'View' : menu;
+        const detail = entry.id === 'app.shortcuts.help' ? 'View' : menu;
         add({ id: entry.id, label: entry.label, detail, accelerator: entry.accelerator, run: () => void entry.run(commandCtx) });
       } else if (entry.kind === 'action' && ctx) {
         // The commits' own actions, below, say more than these stand-ins.
@@ -61,7 +66,7 @@ export const commandItems = (commandCtx: CommandContext, ctx: ActionContext | nu
       }
     }
   };
-  walk(appMenuModel(os), '');
+  walk(appMenuModel(os, canUpdate), '');
   if (ctx && selection.length) {
     const detail = selection.length === 1 ? selection[0]!.shortHash : `${selection.length} commits`;
     for (const item of fromActions(commitActions, { kind: 'commits', commits: [...selection] }, ctx, detail)) add(item);
