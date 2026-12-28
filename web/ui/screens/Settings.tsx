@@ -4,6 +4,7 @@ import type { OsKind } from '../../core/native';
 import { Button, Card, Checkbox, Field, Page, PageHeader, SectionTitle, Select, inputClass } from '../components';
 import { useApp } from '../context';
 import { cx } from '../cx';
+import { useUpdateStatus } from '../useUpdateStatus';
 
 const MIN_GIT_VERSION = { major: 2, minor: 26 };
 
@@ -31,6 +32,31 @@ const GIT_OPTIONS: { key: keyof GitBehaviour; label: string }[] = [
   { key: 'discardWithoutAsking', label: 'Discard changes without asking' },
   { key: 'confirmEmptyCommits', label: 'Ask before creating empty commits' },
 ];
+
+/** Applies at once: the first-launch question sets the same preference, and a stale draft must not undo it. */
+const UpdateSettings = () => {
+  const { api, attempt } = useApp();
+  const status = useUpdateStatus();
+  const [version, setVersion] = useState('');
+
+  useEffect(() => {
+    void api.appVersion().then(setVersion);
+  }, [api]);
+
+  const { updates } = api;
+  if (!updates || !status) return null;
+  return (
+    <>
+      <SectionTitle>Updates</SectionTitle>
+      <Card>
+        <Checkbox checked={status.autoCheck} onChange={(enabled) => attempt(() => updates.setAutoCheck(enabled))}>
+          Check for updates automatically
+        </Checkbox>
+        <p className="mt-1.5 mb-0 text-[11.5px] text-faint">Applies immediately. You have Balzar {version}.</p>
+      </Card>
+    </>
+  );
+};
 
 export function Settings() {
   const { api, snapshot, attempt } = useApp();
@@ -177,6 +203,8 @@ export function Settings() {
           />
         </Field>
       </Card>
+
+      <UpdateSettings />
     </Page>
   );
 }

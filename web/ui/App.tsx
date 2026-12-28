@@ -13,6 +13,7 @@ import { Identities } from './screens/Identities';
 import { KeyboardShortcuts } from './screens/KeyboardShortcuts';
 import { Repositories } from './screens/Repositories';
 import { Settings } from './screens/Settings';
+import { UpdatePanel } from './UpdatePanel';
 
 type Screen = 'repositories' | 'accounts' | 'identities' | 'settings' | 'shortcuts';
 
@@ -138,6 +139,7 @@ export function App({ openOnStart, screenshot = false }: { openOnStart?: string;
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
 
       <div className="fixed right-4.5 bottom-4.5 z-[80] flex max-w-[440px] flex-col gap-2">
+        <UpdatePanel />
         <ActivityPanel />
         {toasts.map((t) => (
           <div
