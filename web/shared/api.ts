@@ -71,6 +71,9 @@ export interface UpdatesApi {
 /** Everything the UI may ask of the core; the UI never runs git or touches storage directly. */
 export interface BalzarApi {
   snapshot(): Snapshot;
+  /** Null in a copy that cannot replace itself, such as a development build. */
+  readonly updates: UpdatesApi | null;
+  appVersion(): Promise<string>;
 
   addProject(path?: string): Promise<Project | null>;
   removeProject(id: string): Promise<void>;

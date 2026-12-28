@@ -5,6 +5,7 @@ import { createService, importGlobalIdentity } from './core/service';
 import { native } from './core/native';
 import { initPlatform } from './core/platform';
 import { Store } from './core/store';
+import { createUpdates } from './core/updates';
 import { App } from './ui/App';
 import { AppProvider } from './ui/context';
 
@@ -37,7 +38,10 @@ async function bootstrap(): Promise<void> {
   await initPlatform();
   const store = await Store.open();
   await importGlobalIdentity(store);
-  const api = createService(store);
+  const updates = (await native.updateSupported())
+    ? createUpdates({ check: native.updateCheck, download: native.updateDownload, install: native.updateInstall }, store)
+    : null;
+  const api = createService(store, updates);
   const launch = await native.launchOptions();
 
   createRoot(document.getElementById('root')!).render(
@@ -47,6 +51,7 @@ async function bootstrap(): Promise<void> {
       </AppProvider>
     </StrictMode>,
   );
+  void updates?.start();
 
   if (launch.screenshot) await captureTo(launch.screenshot);
 }

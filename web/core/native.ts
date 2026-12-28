@@ -1,3 +1,4 @@
+import { getVersion } from '@tauri-apps/api/app';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
@@ -62,5 +63,11 @@ export const native = {
   appendIgnoreRule: (cwd: string, gitPath: string, rule: string) => invoke<void>('append_ignore_rule', { cwd, gitPath, rule }),
   launchOptions: () => invoke<{ screenshot: string | null; open: string | null }>('launch_options'),
   saveScreenshot: (path: string, pngBase64: string) => invoke<void>('save_screenshot', { path, pngBase64 }),
+  appVersion: () => getVersion(),
+  updateSupported: () => invoke<boolean>('update_supported'),
+  updateCheck: () => invoke<{ version: string; downloaded: boolean } | null>('update_check'),
+  updateDownload: (onProgress: (percent: number) => void) =>
+    invoke<void>('update_download', { onProgress: new Channel<number>(onProgress) }),
+  updateInstall: () => invoke<void>('update_install'),
   setWindowTitle: (title: string) => getCurrentWindow().setTitle(title),
 };

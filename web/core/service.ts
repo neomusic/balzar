@@ -1,6 +1,6 @@
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
-import type { BalzarApi } from '../shared/api';
+import type { BalzarApi, UpdatesApi } from '../shared/api';
 import type { Account, GitVersion, Identity, OperationInProgress, OperationOutcome, Project } from '../shared/model';
 import { hostOf, normalizeBaseUrl, providerInfo } from '../shared/providers';
 import { describeTarget } from '../shared/switchTarget';
@@ -104,7 +104,7 @@ export const importGlobalIdentity = async (store: Store): Promise<void> => {
   await store.updateSettings({ globalIdentityImported: true });
 };
 
-export const createService = (store: Store): BalzarApi => {
+export const createService = (store: Store, updates: UpdatesApi | null): BalzarApi => {
   const identityFor = (project: Project): Identity | undefined =>
     store.identity(project.identityId) ?? store.identity(store.settings.defaultIdentityId);
 
@@ -235,6 +235,10 @@ export const createService = (store: Store): BalzarApi => {
   };
 
   return {
+    updates,
+
+    appVersion: () => native.appVersion(),
+
     snapshot: () => ({
       projects: [...store.projects],
       accounts: [...store.accounts],
