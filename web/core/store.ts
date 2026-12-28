@@ -1,5 +1,5 @@
 import { EDITOR_DEFAULTS, GIT_DEFAULTS, GRAPH_DEFAULTS } from '../config';
-import type { Account, Identity, Project, Settings } from '../shared/model';
+import type { Account, Identity, Project, Settings, UpdatePreferences } from '../shared/model';
 import { native } from './native';
 import { defaultOnePasswordAgentPath } from './onepassword';
 import { joinPath, platform } from './platform';
@@ -10,6 +10,7 @@ interface StoreData {
   accounts: Account[];
   identities: Identity[];
   settings: Settings;
+  updates: UpdatePreferences;
 }
 
 function defaults(): StoreData {
@@ -18,6 +19,7 @@ function defaults(): StoreData {
     projects: [],
     accounts: [],
     identities: [],
+    updates: {},
     settings: {
       gitPath: 'git',
       onePasswordAgentPath: defaultOnePasswordAgentPath(),
@@ -81,6 +83,11 @@ export class Store {
 
   get settings(): Settings {
     return this.data.settings;
+  }
+
+  /** Apart from the settings, whose screen saves back everything it read when it opened. */
+  get updates(): UpdatePreferences {
+    return this.data.updates;
   }
 
   project(id: string): Project {
@@ -149,6 +156,11 @@ export class Store {
     this.data.settings = mergeSettings(this.data.settings, patch);
     await this.save();
     return this.data.settings;
+  }
+
+  async saveUpdates(patch: UpdatePreferences): Promise<void> {
+    this.data.updates = { ...this.data.updates, ...patch };
+    await this.save();
   }
 
   private async upsert<T extends { id: string }>(list: T[], item: T): Promise<T> {

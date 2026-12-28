@@ -616,6 +616,29 @@ export interface RepoIdentity {
   commitSign: ConfigValue | null;
 }
 
+export interface UpdatePreferences {
+  /** Undefined until the user has answered. */
+  autoCheck?: boolean;
+  /** When the last successful check ended, in epoch milliseconds. */
+  lastCheckedAt?: number;
+}
+
+export type UpdateState =
+  | { kind: 'idle' }
+  | { kind: 'consent' }
+  | { kind: 'available'; version: string }
+  /** `percent` is null while the size is unknown. */
+  | { kind: 'downloading'; version: string; percent: number | null }
+  /** `problem` says why the last attempt to install did not start. */
+  | { kind: 'ready'; version: string; problem?: string }
+  | { kind: 'installing'; version: string }
+  | { kind: 'failed'; version: string; message: string };
+
+export interface UpdateStatus {
+  autoCheck: boolean;
+  state: UpdateState;
+}
+
 export interface Snapshot {
   projects: Project[];
   accounts: Account[];
