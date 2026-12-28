@@ -72,7 +72,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-latest, ubuntu-22.04, windows-latest]
+        # GitHub is short of arm64 Macs and drops jobs that wait 15 minutes for one, so the
+        # Apple Silicon build is cross-compiled on Intel: actions/runner-images#15291.
+        platform: [macos-26-intel, ubuntu-22.04, windows-latest]
+        include:
+          - platform: macos-26-intel
+            target: aarch64-apple-darwin
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -97,6 +102,8 @@ jobs:
           bun-version: 1.4.4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -113,15 +120,18 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tauriScript: bunx tauri
-          args: --config tauri.release.conf.json
+          args: --config tauri.release.conf.json ${{ matrix.target && format('--target {0}', matrix.target) }}
           # Parallel jobs would overwrite each other's entries; the manifest job writes it once.
           includeUpdaterJson: false
           # Still a draft, so a human reviews the attached installers before they go live.
           releaseId: ${{ needs.draft.outputs.id }}
 
       - name: Verify the macOS signature
-        if: matrix.platform == 'macos-latest'
-        run: codesign --verify --deep --strict --verbose=2 target/release/bundle/macos/Balzar.app
+        if: runner.os == 'macOS'
+        run: |
+          app="target/${{ matrix.target }}/release/bundle/macos/Balzar.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/balzar" -verify_arch arm64
 
   manifest:
     name: Publish update manifest
