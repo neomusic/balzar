@@ -51,7 +51,22 @@ import type {
   StashOptions,
   SwitchPreview,
   SwitchTarget,
+  UpdateStatus,
 } from './model';
+
+export interface UpdatesApi {
+  /** Calls back at once and on every change; returns how to stop. */
+  subscribe(listener: (status: UpdateStatus) => void): () => void;
+  /** Asks for consent, or checks if that is due. Failures stay silent. */
+  start(): Promise<void>;
+  /** Resolves to the version on offer, or null when this one is the latest. */
+  check(): Promise<string | null>;
+  setAutoCheck(enabled: boolean): Promise<void>;
+  download(): Promise<void>;
+  install(): Promise<void>;
+  /** Hides what is on offer until the next check. */
+  later(): void;
+}
 
 /** Everything the UI may ask of the core; the UI never runs git or touches storage directly. */
 export interface BalzarApi {
