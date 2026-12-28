@@ -1,3 +1,5 @@
+mod gate;
+
 use base64::Engine as _;
 use futures_util::future::{select, try_join, Either};
 use serde::Serialize;
@@ -12,6 +14,8 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 use tokio::sync::oneshot;
+
+use gate::ProcessGate;
 
 const KEYRING_SERVICE: &str = "dev.balzar.app";
 const STATE_FILE: &str = "balzar.json";
@@ -122,6 +126,7 @@ fn output_of(status: ExitStatus, stdout: &[u8], stderr: &[u8]) -> ProcessOutput 
 
 #[tauri::command]
 async fn run_process(
+    gate: State<'_, ProcessGate>,
     program: String,
     args: Vec<String>,
     cwd: Option<String>,
@@ -129,6 +134,7 @@ async fn run_process(
     stdin: Option<String>,
     timeout_ms: Option<u64>,
 ) -> CommandResult<ProcessOutput> {
+    let _running = gate.enter()?;
     let mut child = spawn(&mut command_for(&program, &args, cwd, &env), &program)?;
     if let Some(mut pipe) = child.stdin.take() {
         if let Some(input) = stdin {
@@ -152,7 +158,9 @@ struct Cancellable(Mutex<HashMap<String, oneshot::Sender<()>>>);
 
 /// Runs without a time limit, passing stderr on as it arrives, until it ends or is cancelled.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn run_cancellable(
+    gate: State<'_, ProcessGate>,
     running: State<'_, Cancellable>,
     id: String,
     program: String,
@@ -161,6 +169,7 @@ async fn run_cancellable(
     env: HashMap<String, String>,
     on_stderr: Channel<String>,
 ) -> CommandResult<ProcessOutput> {
+    let _running = gate.enter()?;
     let (cancel, cancelled) = oneshot::channel();
     running.0.lock().map_err(err)?.insert(id.clone(), cancel);
     let mut command = command_for(&program, &args, cwd, &env);
@@ -519,6 +528,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(options)
         .manage(Cancellable::default())
+        .manage(ProcessGate::default())
         .setup(move |app| {
             create_main_window(app, screenshot)?;
             if screenshot {
